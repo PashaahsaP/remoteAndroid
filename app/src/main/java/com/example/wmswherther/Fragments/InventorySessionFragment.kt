@@ -14,8 +14,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.work.Constraints
 import androidx.work.Data
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.example.wmsRemote.R
 import com.example.wmsRemote.data.db.MainDB
@@ -235,7 +238,7 @@ class InventorySessionFragment: Fragment() {
             if(!isHave){
                 var catalogItem = inventoryRepo.getCatalogById(searchBarcode.catalogId)
                 newCol += InventorySessionItem(
-                    name = catalogItem.name,
+                    name = catalogItem!!.name,
                     TE = localViewModel.currentCellName.value.toString(),
                     catalogId = searchBarcode.catalogId,
                     haveCount = 1,
@@ -499,13 +502,18 @@ class InventorySessionFragment: Fragment() {
     }
 }
 private fun pushChanges(requireActivity: FragmentActivity) {
+    val constraints = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
+        .build()
     val data = Data.Builder()
         .putString("sync_type", "PUSH")
         .build()
 
     val request =
         OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(constraints)
             .setInputData(data)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
 
     WorkManager.getInstance(requireActivity)

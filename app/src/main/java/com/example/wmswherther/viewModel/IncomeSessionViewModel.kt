@@ -173,14 +173,14 @@ class IncomeSessionViewModel : ViewModel() {
                             cell: Cell) : List<IncomeItem>{
         println("in load items")
 
-        var listOfGoods: List<Pair<Goods, Cell>> = listOf()
+        var listOfGoods: List<Pair<Goods?, Cell>> = listOf()
         listOfGoods = incomeRepo.getGoodsAndTheirCells(sessionId)
 
 
         var result : List<IncomeItem> = listOf()
         var previousCellId: String = ""
         for (item in listOfGoods){
-            var catalog = incomeRepo.getCatalogById(item.first.catalogId)
+            var catalog = incomeRepo.getCatalogById(item.first!!.catalogId)
             if (isTE(item.second.name, incomeRepo)){
                 var parentCell = incomeRepo.getCellById(item.second.parentCellId.toString())
                 var isShown = if(parentCell.name.contains("IN")) true else false
@@ -205,23 +205,23 @@ class IncomeSessionViewModel : ViewModel() {
                         )
                 }
                 result += IncomeItemFactory.createInvisibleGoods(
-                    name = catalog.name,
-                    id = item.first.id,
+                    name = catalog!!.name,
+                    id = item.first!!.id,
                     catalogId = catalog.id,
                     parentCellId = item.second.id,
                     parentCellName = item.second.name,
                     supplierId = catalog.supplierId,
-                    allCount = item.first.amount
+                    allCount = item.first!!.amount
                 )
             }else{
                 result += IncomeItemFactory.createVisibleGoods(
-                    name = catalog.name,
-                    id = item.first.id,
-                    catalogId = catalog.id,
+                    name = catalog!!.name,
+                    id = item.first!!.id,
+                    catalogId = catalog!!.id,
                     parentCellId = cell.id,
                     parentCellName = cell.name,
-                    supplierId = catalog.supplierId,
-                    allCount = item.first.amount
+                    supplierId = catalog!!.supplierId,
+                    allCount = item.first!!.amount
                 )
             }
         }
@@ -385,7 +385,7 @@ class IncomeSessionViewModel : ViewModel() {
         // создать перемещение в Less
         var cellLess = incomeRepo.getCellByName("less")
         var diffMove = MovementFactory.create(
-            cellFromId = goods.cellId,
+            cellFromId = goods!!.cellId,
             cellToId = cellLess.id,
             catalogId = goodsId.catalogId,
             goodsId = goods.id,
@@ -463,9 +463,9 @@ class IncomeSessionViewModel : ViewModel() {
         var cellMore = incomeRepo.getCellByName("more")
         var diffMove = MovementFactory.create(
             cellFromId = cellMore.id,
-            cellToId = goods.cellId,
+            cellToId = goods!!.cellId,
             catalogId = goodsItem.catalogId,
-            goodsId = goods.id,
+            goodsId = goods!!.id,
             qty = (goodsItem.haveCount - goodsItem.allCount).toString(),
             operationType = OperationType.MoreMovement,
             entityId = goodsItem.id
@@ -597,7 +597,7 @@ class IncomeSessionViewModel : ViewModel() {
     ) {
         var innerGoods = incomeRepo.getGoodsById(goodsItem.id)
         var goodsChange = ChangeFactory.create(
-            entityId =  innerGoods.id,
+            entityId =  innerGoods!!.id,
             supplierId =  session.supplierId,
             payload = Gson().toJson(innerGoods.copy(isAvailable = true, amount = innerGoods.amount, cellId = goodsItem.parentCellId)),
             payloadBefore = Gson().toJson(innerGoods),

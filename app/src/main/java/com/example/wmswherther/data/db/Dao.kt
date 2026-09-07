@@ -150,7 +150,7 @@ interface Dao {
     @Query("SELECT * FROM income_items WHERE sessionId =:incomeSessionId")
     fun getAllIncomeItemBySessionId(incomeSessionId: String): List<IncomeItem>
     @Query("SELECT * FROM income_items WHERE id =:incomeItemId")
-    suspend fun getIncomeItemById(incomeItemId: String): IncomeItem
+    suspend fun getIncomeItemById(incomeItemId: String): IncomeItem?
     @Update
     suspend fun updateIncomeItem(incomeItem: IncomeItem)
     // </editor-fold>
@@ -166,6 +166,7 @@ interface Dao {
     fun getAllOutcomeItems(): List<OutcomeItem>
     @Query("SELECT * FROM outcome_items WHERE sessionId =:outcomeSessionId")
     fun getAllOutcomeItemBySessionId(outcomeSessionId: String): List<OutcomeItem>
+    @Query("SELECT * FROM outcome_items WHERE id =:outcomeItemId")
     suspend fun getOutcomeItemById(outcomeItemId: String): OutcomeItem?
     @Update
     suspend fun updateOutcomeItem(outcomeItem: OutcomeItem)
@@ -178,7 +179,7 @@ interface Dao {
 
     @Insert
     fun insertOutcomeSession(sessionOutcome: SessionOutcome)
-    @Query("SELECT * FROM suppliers WHERE id =:id")
+    @Query("SELECT * FROM sessions_outcome WHERE id =:id")
     suspend fun getOutcomeSessionById(id: String): SessionOutcome?
     @Update
     suspend fun updateOutcomeSession(session: SessionOutcome)

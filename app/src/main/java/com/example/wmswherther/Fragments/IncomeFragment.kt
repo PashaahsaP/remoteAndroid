@@ -13,8 +13,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.work.Constraints
 import androidx.work.Data
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.example.wmswherther.data.db.Entityes.Cell
 import com.example.wmsRemote.data.db.MainDB
@@ -1002,13 +1005,18 @@ private fun pullChanges(requireActivity: FragmentActivity) {
         .enqueue(request)
 }
 private fun pushChanges(requireActivity: FragmentActivity) {
+    val constraints = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
+        .build()
     val data = Data.Builder()
         .putString("sync_type", "PUSH")
         .build()
 
     val request =
         OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(constraints)
             .setInputData(data)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
 
     WorkManager.getInstance(requireActivity)

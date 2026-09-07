@@ -47,7 +47,10 @@ import java.io.File
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.nio.charset.Charset
-
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.os.PowerManager
 data class SupplierItem(val id: Int, val text: String)
 
 class MainActivity : AppCompatActivity() {
@@ -112,6 +115,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+
+
+
         super.onCreate(savedInstanceState)
         val db = MainDB.getDB(this)
         _binding = ActivityMainBinding.inflate(layoutInflater)
@@ -251,7 +257,7 @@ class MainActivity : AppCompatActivity() {
                                 var bar = dao.getBarcodeByName(searchData)
                                 if(bar != null) {
                                     var catalog = dao.getCatalogById(bar.catalogId)
-                                    var goodsList = dao.getGoodsByCatalogId(catalog.id)
+                                    var goodsList = dao.getGoodsByCatalogId(catalog!!.id)
                                     var result = goodsList.map { item ->
                                         var cell = dao.getCellById(item.cellId)
                                         "${catalog.name}   ${item.amount}   ${cell.name}"
@@ -305,7 +311,7 @@ class MainActivity : AppCompatActivity() {
                                     var goods = dao.getGoodsByCellId(cell.id)
                                     var result = goods.map { item ->
                                         var catalog = dao.getCatalogById(item.catalogId)
-                                        "${catalog.name}   ${item.amount}   ${cell.name}"
+                                        "${catalog!!.name}   ${item.amount}   ${cell.name}"
                                     }
                                     var cells = dao.getChildrenCells(cell.id)
                                     if(cells != null){
@@ -847,6 +853,17 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+        val pm = this.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val packageName = this.packageName
+
+// Проверяем, находится ли приложение уже в белом списке батареи
+        if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+            val intent = Intent().apply {
+                action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent) // Откроет системное окно с запросом
         }
     }
     override fun onResume() {

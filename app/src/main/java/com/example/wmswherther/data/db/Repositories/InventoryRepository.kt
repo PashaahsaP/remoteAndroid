@@ -37,7 +37,7 @@ class InventoryRepository(private val dao: Dao)  {
     suspend fun getBarcodeByName(name: String) : Barcode{
         return dao.getBarcodeByName(name)
     }
-    suspend fun getCatalogById(id: String) : Catalog {
+    suspend fun getCatalogById(id: String) : Catalog? {
         return dao.getCatalogById(id)
     }
     suspend fun getCellTypeByName(name: String): List<CellType>{

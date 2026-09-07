@@ -345,7 +345,7 @@ private suspend fun loadInnerCells(
         listOfGoods.forEach { goods ->
             var catalog = inventoryRepo.getCatalogById(goods.first.catalogId)
             result += InventorySessionItem(
-                name = catalog.name,
+                name = catalog!!.name,
                 TE = cell.name,
                 catalogId = catalog.id,
                 allCount = goods.first.amount,

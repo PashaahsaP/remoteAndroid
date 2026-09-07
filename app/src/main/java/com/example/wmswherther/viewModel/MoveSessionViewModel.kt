@@ -230,7 +230,7 @@ class MoveSessionViewModel : ViewModel() {
         var totalCount = 0
         moveRepo.getGoodsByCellId(cell.id).forEach { goods: Goods ->
             var catalog = moveRepo.getCatalogById(goods.catalogId)
-            if (catalog.supplierId == (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId && goods.isAvailable) {
+            if (catalog!!.supplierId == (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId && goods.isAvailable) {
                 totalCount += goods.amount
 
                 list.add(
@@ -366,7 +366,7 @@ class MoveSessionViewModel : ViewModel() {
                 entityId = item.goodsId,
                 supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
                 operationType = OperationType.DeleteGoods,
-                payload = Gson().toJson(inner.copy(updatedAt = time)),
+                payload = Gson().toJson(inner!!.copy(updatedAt = time)),
                 payloadBefore = Gson().toJson(inner),
             )
             moveRepo.deleteGoodsAsync(inner.copy(updatedAt = time), deleteChanges)
@@ -377,7 +377,7 @@ class MoveSessionViewModel : ViewModel() {
                 entityId = item.goodsId,
                 supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
                 operationType = OperationType.UpdateGoods,
-                payload = Gson().toJson(updatedGoods .copy(amount = item.allCount - item.haveCount)),
+                payload = Gson().toJson(updatedGoods!!.copy(amount = item.allCount - item.haveCount)),
                 payloadBefore = Gson().toJson(updatedGoods),
             )
 
@@ -415,10 +415,10 @@ class MoveSessionViewModel : ViewModel() {
         } else {
             var catalog = moveRepo.getCatalogById(item.catalogId)
             var listOfGoodsInDestinationCell: List<Goods> = allGoods
-                .filter { goodsItem -> goodsItem.cellId == cellTo.id && goodsItem.catalogId == catalog.id && goodsItem.isAvailable }
+                .filter { goodsItem -> goodsItem.cellId == cellTo.id && goodsItem.catalogId == catalog!!.id && goodsItem.isAvailable }
             // update db
             if(item.haveCount != 0){
-                insertMovement(moveRepo, item, cellTo, catalog.id, viewModel)
+                insertMovement(moveRepo, item, cellTo, catalog!!.id, viewModel)
             }
             if (listOfGoodsInDestinationCell.isEmpty() && item.haveCount != 0) {
                 createGoodsInDestinationCell(item, cellTo, viewModel, moveRepo)//TODO ОШИБКА ЗДЕСЬ когда не те а просто товар то создается дубликат в ячейке назначения
@@ -445,7 +445,7 @@ class MoveSessionViewModel : ViewModel() {
     ) {
         var movement = MovementFactory.create(
             cellFromId =
-                if(item.goodsId!= "") moveRepo.getGoodsById(item.goodsId).cellId
+                if(item.goodsId!= "") moveRepo.getGoodsById(item.goodsId)!!.cellId
                 else moveRepo.getCellById(item.catalogId).parentCellId.toString(),
             cellToId = cellTo.id,
             catalogId = null,

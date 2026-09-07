@@ -1,8 +1,15 @@
 package com.example.wmswherther.data.db
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.example.wmsRemote.data.db.Dao
 import com.example.wmsRemote.data.db.MainDB
@@ -66,7 +73,7 @@ class SyncWorker(
         val request = Request()
         val client = OkHttpClient()
         val repository = SyncRepository(request, client)
-
+        setForeground(getForegroundInfo())
         return try {
             when (syncType) {
                 SyncType.PUSH.name -> {
@@ -96,14 +103,44 @@ class SyncWorker(
             Result.failure()
         }
     }
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        return ForegroundInfo(
+            NOTIFICATION_ID,
+            createNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        )
+    }
+    private fun createNotification(): Notification {
+        val channelId = "wms_sync_channel"
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Синхронизация WMS",
+                NotificationManager.IMPORTANCE_LOW // LOW, чтобы уведомление не пикало лишний раз
+            )
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+        }
+
+        return NotificationCompat.Builder(applicationContext, channelId)
+            .setContentTitle("WMS Система")
+            .setContentText("Синхронизация данных сборки...")
+            .setSmallIcon(android.R.drawable.stat_notify_sync) // Для теста можно стандартную иконку, потом замените
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private const val NOTIFICATION_ID = 4004
+    }
     suspend fun pushing(dao: Dao, repository: SyncRepository) {
         val operations = dao.getAllChanges().filter { inner -> inner.status != StatusType.Finished.ordinal }
 
         for (operation in operations) {
 
             repository.syncPush(
-                ip = "172.25.188.9",
+                ip = "10.247.61.168",
                 operation = operation
             )
 
@@ -112,13 +149,13 @@ class SyncWorker(
     }
 
     suspend fun pulling(dao: Dao, repository: SyncRepository, data: List<PullItem>) {
-        var result = repository.syncPull("172.25.188.9", data)
+        var result = repository.syncPull("10.247.61.168", data)
         prepareAndAppendData(dao, result)
     }
 
     suspend fun totalPulling(dao: Dao, repository: SyncRepository) {
         var data = generateDataForRequest(dao)
-        var result = repository.syncPull("172.25.188.9", data)
+        var result = repository.syncPull("10.247.61.168", data)
 
         prepareAndAppendData(dao, result)
 
@@ -420,7 +457,7 @@ class SyncWorker(
                     if(item != null)
                         dao.updateIncomeItem(incomeItem)
                     else
-                        dao.insertIncomeItem(item)
+                        dao.insertIncomeItem(incomeItem)
                 }
             }}
         }

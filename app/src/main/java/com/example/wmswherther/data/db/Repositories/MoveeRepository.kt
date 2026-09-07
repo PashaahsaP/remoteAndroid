@@ -29,13 +29,13 @@ class MoveeRepository(private val dao: Dao) {
     suspend fun updateCellAsync(cell:Cell, change: Change){
         dao.updateCellAsync(cell,change)
     }
-    suspend fun getCatalogById(id: String): Catalog{
+    suspend fun getCatalogById(id: String): Catalog?{
         return dao.getCatalogById(id)
     }
     suspend fun insertGoodsAsync(goods: Goods, change: Change){
         dao.insertGoodsAsync(goods, change)
     }
-    suspend fun getGoodsById(id: String) : Goods{
+    suspend fun getGoodsById(id: String) : Goods?{
         return dao.getGoodsById(id)
     }
     suspend fun deleteGoodsAsync(goods: Goods, change: Change){

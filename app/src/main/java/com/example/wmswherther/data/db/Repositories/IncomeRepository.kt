@@ -47,13 +47,13 @@ class IncomeRepository (private val dao: Dao) {
     suspend fun getAllMovement(): List<Movement>{
         return dao.getAllMovement()
     }
-    suspend fun getGoodsAndTheirCells(sessionId : String) : List<Pair<Goods, Cell>>{
-       return dao.getAllIncomeItem()
+    suspend fun getGoodsAndTheirCells(sessionId : String) : List<Pair<Goods?, Cell>>{
+       return dao!!.getAllIncomeItem()
             .filter { item -> item.sessionId == sessionId}
             .map { item ->  dao.getGoodsById(item.goodsId) }
-            .map { inner -> Pair(inner, dao.getCellById(inner.cellId)) }
+            .map { inner -> Pair(inner, dao.getCellById(inner!!.cellId)) }
     }
-    suspend fun getGoodsById(goodsId : String) : Goods {
+    suspend fun getGoodsById(goodsId : String) : Goods? {
         return dao.getGoodsById(goodsId)
     }
     suspend fun deleteGoodsAsync(goods : Goods, change: Change)  {
@@ -74,7 +74,7 @@ class IncomeRepository (private val dao: Dao) {
     suspend fun getCellByName(name: String): Cell{
         return dao.getCellByName(name)
     }
-    suspend fun getCatalogById(catalogId : String) : Catalog{
+    suspend fun getCatalogById(catalogId : String) : Catalog?{
        return dao.getCatalogById(catalogId)
     }
     suspend fun getCellTypes() : List<CellType>{
