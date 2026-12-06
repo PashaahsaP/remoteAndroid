@@ -48,6 +48,7 @@ import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import androidx.room.withTransaction
 
 data class PullItem(
     val entity: Entities,
@@ -81,12 +82,12 @@ class SyncWorker(
                 }
 
                 SyncType.PULL.name -> {
-                    pulling(dao, repository, data)
+                    pulling(db,dao, repository, data)
                 }
 
                 SyncType.FULL.name -> {
                     pushing(dao, repository)
-                    totalPulling(dao, repository)
+                    totalPulling(dao, repository, db)
                 }
             }
 
@@ -148,503 +149,520 @@ class SyncWorker(
         }
     }
 
-    suspend fun pulling(dao: Dao, repository: SyncRepository, data: List<PullItem>) {
+    suspend fun pulling(db: MainDB, dao: Dao, repository: SyncRepository, data: List<PullItem>) {
         var result = repository.syncPull("192.168.0.11", data)
-        prepareAndAppendData(dao, result)
+        prepareAndAppendData(db,dao, result)
     }
 
-    suspend fun totalPulling(dao: Dao, repository: SyncRepository) {
+    suspend fun totalPulling(dao: Dao, repository: SyncRepository,  db: MainDB) {
         var data = generateDataForRequest(dao)
         var result = repository.syncPull("192.168.0.11", data)
 
-        prepareAndAppendData(dao, result)
+        prepareAndAppendData(db, dao, result)
 
     }
 
     suspend fun prepareAndAppendData(
+        db: MainDB,
         dao: Dao,
         pairs: List<Pair<Entities, JSONArray>>
     ) {
-        //val scope = CoroutineScope(Dispatchers.IO)
-        pairs.forEach {
-            if (it.first.ordinal == Entities.Supplier.ordinal && it.second.length() != 0) {
-                Log.d("Size", Gson().toJson(it.second))
-                it.second.toEntity { obj ->
-                    var sup = Supplier(
-                        id = obj.getInt("id"),
-                        name = obj.getString("name"),
-                        createdAt = obj.getLong("createdAt"),
-                        updatedAt = obj.getLong("updatedAt"),
-                        deletedAt = obj.optLong("deletedAt"),
-                        isDeleted = obj.getBoolean("isDeleted"),
-                        other = obj.optString("other")
-                    )
-                    //scope.launch {
+        db.withTransaction {
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Supplier.ordinal && it.second.length() != 0) {
+                    Log.d("Size", Gson().toJson(it.second))
+                    it.second.toEntity { obj ->
+                        var sup = Supplier(
+                            id = obj.getInt("id"),
+                            name = obj.getString("name"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
                         var item = dao.getSupplierById(sup.id)
-                        if(item != null)
+                        if (item != null)
                             dao.updateSupplier(sup)
                         else
                             dao.insertSupplier(sup)
-                   // }
+                    }
                 }
-            }
 
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Catalog.ordinal && it.second.length() != 0) {
-                it.second.toEntity { obj ->
-                    var catalog = Catalog(
-                        id = obj.getString("id"),
-                        name = obj.getString("name"),
-                        sku = obj.optString("sku"),
-                        supplierId = obj.getInt("supplierId"),
-                        createdAt = obj.getLong("createdAt"),
-                        updatedAt = obj.getLong("updatedAt"),
-                        deletedAt = obj.optLong("deletedAt"),
-                        isDeleted = obj.getBoolean("isDeleted"),
-                        other = obj.optString("other")
-                    )
-                    //scope.launch {
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Catalog.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var catalog = Catalog(
+                            id = obj.getString("id"),
+                            name = obj.getString("name"),
+                            sku = obj.optString("sku"),
+                            supplierId = obj.getInt("supplierId"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+                        //scope.launch {
                         var item = dao.getCatalogById(catalog.id)
-                        if(item != null)
+                        if (item != null)
                             dao.updateCatalog(catalog)
                         else
                             dao.insertCatalog(catalog)
-                    //}
+                        //}
+                    }
                 }
             }
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.TypeCell.ordinal&& it.second.length() != 0) {
-                it.second.toEntity { obj ->
-                    var type = CellType(
-                        id = obj.getString("id"),
-                        type = obj.getString("type"),
-                        mask = obj.optString("mask"),
-                        createdAt = obj.getLong("createdAt"),
-                        updatedAt = obj.getLong("updatedAt"),
-                        deletedAt = obj.optLong("deletedAt"),
-                        isDeleted = obj.getBoolean("isDeleted"),
-                        other = obj.optString("other")
-                    )
+            pairs.forEach {
+                if (it.first.ordinal == Entities.TypeCell.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var type = CellType(
+                            id = obj.getString("id"),
+                            type = obj.getString("type"),
+                            mask = obj.optString("mask"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
                         var item = dao.getCellTypeById(type.id)
-                        if(item != null)
+                        if (item != null)
                             dao.updateCellType(type)
                         else
                             dao.insertCellType(type)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Cell.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var cell = Cell(
+                            id = obj.getString("id"),
+                            typeCellId = obj.getString("typeCellId"),
+                            parentCellId = obj.optString("parentCellId"),
+                            name = obj.getString("name"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+                        var item = dao.getCellById(cell.id)
+                        if (item != null)
+                            dao.updateCell(cell)
+                        else
+                            dao.insertCell(cell)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Credential.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var crd = Credential(
+                            id = obj.getLong("id"),
+                            type = obj.getString("type"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+                        var item = dao.getCredentialById(crd.id)
+                        if (item != null)
+                            dao.updateCredential(crd)
+                        else
+                            dao.insertCredential(crd)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.User.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var user = User(
+                            id = obj.getLong("id"),
+                            firstName = obj.getString("firstName"),
+                            lastName = obj.getString("firstName"),
+                            credentialId = obj.getLong("credentialId"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+                        var item = dao.getUserById(user.id)
+                        if (item != null)
+                            dao.updateUser(user)
+                        else
+                            dao.insertUser(user)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Goods.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var goods = Goods(
+                            id = obj.getString("id"),
+                            amount = obj.getInt("amount"),
+                            cellId = obj.getString("cellId"),
+                            catalogId = obj.getString("catalogId"),
+                            isAvailable = obj.getBoolean("isAvailable"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+
+                        var item = dao.getGoodsById(goods.id)
+                        if (item != null)
+                            dao.updateGoods(goods)
+                        else
+                            dao.insertGoods(goods)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Barcode.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var bar = Barcode(
+                            id = obj.getString("id"),
+                            name = obj.getString("name"),
+                            catalogId = obj.getString("catalogId"),
+                            supplierId = obj.optInt("supplierId"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+
+                        var item = dao.getBarcodeById(bar.id)
+                        if (item != null)
+                            dao.updateBarcode(bar)
+                        else
+                            dao.insertBarcode(bar)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Batches.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var batch = Batches(
+                            id = obj.getInt("id"),
+                            name = obj.getString("name"),
+                            catalogId = obj.getString("catalogId"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+
+                        var item = dao.getBatcheById(batch.id)
+                        if (item != null)
+                            dao.updateBatch(batch)
+                        else
+                            dao.insertBatch(batch)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.TrueSign.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var trueSing = TrueSign(
+                            id = obj.getString("id"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            catalogId = obj.getString("catalogId"),
+                            goodsId = obj.getString("goodsId"),
+                            name = obj.optString("name"),
+                            other = obj.optString("other"),
+                        )
+                        var item = dao.getTrueSingById(trueSing.id)
+                        if (item != null)
+                            dao.updateTrueSing(trueSing)
+                        else
+                            dao.insertTrueSign(trueSing)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.SessionIncome.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var session = SessionIncome(
+                            id = obj.getString("id"),
+                            supplierId = obj.optInt("supplierId"),
+                            incomeCellId = obj.optString("incomeCellId"),
+                            //toCellId = obj.optString("toCellId"),
+                            toCellId = null,
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            startedAt = obj.optLong("startedAt"),
+                            finishedAt = obj.optLong("finishedAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+                        var item = dao.getIncomeSessionById(session.id)
+                        if (item != null)
+                            dao.updateIncomeSession(session)
+                        else
+                            dao.insertIncomeSession(session)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.IncomeItem.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var incomeItem = IncomeItem(
+                            id = obj.getString("id"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            sessionId = obj.getString("sessionId"),
+                            goodsId = obj.getString("goodsId"),
+                        )
+                        var item = dao.getIncomeItemById(incomeItem.id)
+                        if (item != null)
+                            dao.updateIncomeItem(incomeItem)
+                        else
+                            dao.insertIncomeItem(incomeItem)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Service.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var service = Service(
+                            id = obj.getString("id"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            supplierId = obj.optInt("supplierId"),
+                            name = obj.getString("name"),
+                        )
+                        var item = dao.getServiceById(service.id)
+                        if (item != null)
+                            dao.updateService(service)
+                        else
+                            dao.insertService(service)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Package.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var packageEntity = PackageEntity(
+                            id = obj.getString("id"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            supplierId = obj.optInt("supplierId"),
+                            name = obj.optString("name"),
+                            baseAmount = obj.optInt("baseAmount"),
+                            //catalogId = obj.optString("catalogId"),
+                            weight = obj.optDouble("weight"),
+                            height = obj.optDouble("height"),
+                            width = obj.optDouble("width"),
+                            volume = obj.optDouble("volume"),
+                        )
+                        var item = dao.getPackageEntityById(packageEntity.id)
+                        if (item != null)
+                            dao.updatePackageEntity(packageEntity)
+                        else
+                            dao.insertPackageItem(packageEntity)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.Movement.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var movement = Movement(
+                            id = obj.getString("id"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            catalogId = obj.getString("catalogId"),
+                            cellFromId = obj.getString("cellFromId"),
+                            cellToId = obj.getString("cellToId"),
+                            goodsId = obj.getString("goodsId"),
+                            qty = obj.getString("qty"),
+                            userId = obj.getLong("userId"),
+                            executedAt = obj.getLong("executedAt"),
+                            operationType = obj.optInt("operationType"),
+                            entityId = obj.optString("entityId"),
+                        )
+                        var item = dao.getMovementById(movement.id)
+                        if (item != null)
+                            dao.updateMovement(movement)
+                        else
+                            dao.insertMovement(movement)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.SessionInventory.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var session = SessionInventory(
+                            id = obj.getString("id"),
+                            supplierId = obj.optInt("supplierId"),
+                            cellId = obj.optString("cellId"),
+                            prevSessionId = obj.optString("prevSessionId"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            startedAt = obj.optLong("startedAt"),
+                            finishedAt = obj.optLong("finishedAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other")
+                        )
+                        var item = dao.getInventorySessionById(session.id)
+                        if (item != null)
+                            dao.updateInventorySession(session)
+                        else
+                            dao.insertInventorySession(session)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.InventoryDiffItem.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var diff = InventoryDiffItem(
+                            id = obj.getString("id"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            inventorySessionId = obj.getString("inventorySessionId"),
+                            catalogId = obj.getString("catalogId"),
+                            barcode = obj.getString("barcode"),
+                            isTE = obj.getBoolean("isTE"),
+                            parentCellId = obj.getString("parentCellId"),
+                            diffCount = obj.getInt("diffCount")
+                        )
+                        var item = dao.getInventoryDiffItemById(diff.id)
+                        if (item != null)
+                            dao.updateInventoryDiffItem(diff)
+                        else
+                            dao.insertInventoryDiffItem(item)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.SessionPicker.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var session = SessionPicker(
+                            id = obj.getString("id"),
+                            supplierId = obj.optInt("supplierId"),
+                            outCellId = obj.optString("outCellId"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            startedAt = obj.optLong("startedAt"),
+                            finishedAt = obj.optLong("finishedAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                        )
+                        var item = dao.getPickerSessionById(session.id)
+                        if (item != null)
+                            dao.updatePickerSession(session)
+                        else
+                            dao.insertPickerSession(session)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.PickerItem.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var pickerItem = PickerItem(
+                            id = obj.getString("id"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            sessionId = obj.getString("sessionId"),
+                            goodsId = obj.getString("goodsId"),
+                            cellId = obj.optString("cellId"),
+                            startedAt = obj.optLong("startedAt"),
+                            finishedAt = obj.optLong("finishedAt"),
+                        )
+                        var item = dao.getPickerItemById(pickerItem.id)
+                        if (item != null)
+                            dao.updatePickerItem(pickerItem)
+                        else
+                            dao.insertPickerItem(pickerItem)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.SessionOutcome.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var session = SessionOutcome(
+                            id = obj.getString("id"),
+                            supplierId = obj.optInt("supplierId"),
+                            toCellId = obj.optString("toCellId"),
+                            outCellId = obj.optString("outCellId"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            startedAt = obj.optLong("startedAt"),
+                            finishedAt = obj.optLong("finishedAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            pickerSessionId = obj.optString("pickerSessionId")
+                        )
+                        var item = dao.getOutcomeSessionById(session.id)
+                        if (item != null)
+                            dao.updateOutcomeSession(session)
+                        else
+                            dao.insertOutcomeSession(session)
+                    }
+                }
+            }
+            pairs.forEach {
+                if (it.first.ordinal == Entities.OutcomeItem.ordinal && it.second.length() != 0) {
+                    it.second.toEntity { obj ->
+                        var outcomeItem = OutcomeItem(
+                            id = obj.getString("id"),
+                            status = obj.getInt("status"),
+                            createdAt = obj.getLong("createdAt"),
+                            updatedAt = obj.getLong("updatedAt"),
+                            deletedAt = obj.optLong("deletedAt"),
+                            isDeleted = obj.getBoolean("isDeleted"),
+                            other = obj.optString("other"),
+                            sessionId = obj.getString("sessionId"),
+                            goodsId = obj.getString("goodsId"),
+                            cellId = obj.optString("cellId"),
+                        )
+                        var item = dao.getOutcomeItemById(outcomeItem.id)
+                        if (item != null)
+                            dao.updateOutcomeItem(outcomeItem)
+                        else
+                            dao.insertOutcomeItem(outcomeItem)
+                    }
                 }
             }
         }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Cell.ordinal&& it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var cell = Cell(
-                    id = obj.getString("id"),
-                    typeCellId = obj.getString("typeCellId"),
-                    parentCellId = obj.optString("parentCellId"),
-                    name = obj.getString("name"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-                    var item = dao.getCellById(cell.id)
-                    if(item != null)
-                        dao.updateCell(cell)
-                    else
-                        dao.insertCell(cell)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Credential.ordinal&& it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var crd = Credential(
-                    id = obj.getLong("id"),
-                    type = obj.getString("type"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-                    var item = dao.getCredentialById(crd.id)
-                    if(item != null)
-                        dao.updateCredential(crd)
-                    else
-                        dao.insertCredential(crd)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.User.ordinal&& it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var user = User(
-                    id = obj.getLong("id"),
-                    firstName = obj.getString("firstName"),
-                    lastName = obj.getString("firstName"),
-                    credentialId = obj.getLong("credentialId"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-                    var item = dao.getUserById(user.id)
-                    if(item != null)
-                        dao.updateUser(user)
-                    else
-                        dao.insertUser(user)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Goods.ordinal&& it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var goods = Goods(
-                    id = obj.getString("id"),
-                    amount = obj.getInt("amount"),
-                    cellId = obj.getString("cellId"),
-                    catalogId = obj.getString("catalogId"),
-                    isAvailable = obj.getBoolean("isAvailable"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-
-                    var item = dao.getGoodsById(goods.id)
-                    if(item != null)
-                        dao.updateGoods(goods)
-                    else
-                        dao.insertGoods(goods)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Barcode.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var bar = Barcode(
-                    id = obj.getString("id"),
-                    name = obj.getString("name"),
-                    catalogId = obj.getString("catalogId"),
-                    supplierId = obj.optInt("supplierId"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-
-                    var item = dao.getBarcodeById(bar.id)
-                    if(item != null)
-                        dao.updateBarcode(bar)
-                    else
-                        dao.insertBarcode(bar)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Batches.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var batch = Batches(
-                    id = obj.getInt("id"),
-                    name = obj.getString("name"),
-                    catalogId = obj.getString("catalogId"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-
-                    var item = dao.getBatcheById(batch.id)
-                    if(item != null)
-                        dao.updateBatch(batch)
-                    else
-                        dao.insertBatch(batch)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.TrueSign.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var trueSing = TrueSign(
-                    id = obj.getString("id"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    catalogId = obj.getString("catalogId"),
-                    goodsId = obj.getString("goodsId"),
-                    name = obj.optString("name"),
-                    other = obj.optString("other"),
-                )
-                    var item = dao.getTrueSingById(trueSing.id)
-                    if(item != null)
-                        dao.updateTrueSing(trueSing)
-                    else
-                        dao.insertTrueSign(trueSing)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.SessionIncome.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var session = SessionIncome(
-                    id = obj.getString("id"),
-                    supplierId = obj.optInt("supplierId"),
-                    incomeCellId = obj.optString("incomeCellId"),
-                    //toCellId = obj.optString("toCellId"),
-                    toCellId = null,
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    startedAt = obj.optLong("startedAt"),
-                    finishedAt = obj.optLong("finishedAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-                    var item = dao.getIncomeSessionById(session.id)
-                    if(item != null)
-                        dao.updateIncomeSession(session)
-                    else
-                        dao.insertIncomeSession(session)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.IncomeItem.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var incomeItem = IncomeItem(
-                    id = obj.getString("id"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    sessionId = obj.getString("sessionId"),
-                    goodsId = obj.getString("goodsId"),
-                )
-                    var item = dao.getIncomeItemById(incomeItem.id)
-                    if(item != null)
-                        dao.updateIncomeItem(incomeItem)
-                    else
-                        dao.insertIncomeItem(incomeItem)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Service.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var service = Service(
-                    id = obj.getString("id"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    supplierId = obj.optInt("supplierId"),
-                    name = obj.getString("name"),
-                )
-                    var item = dao.getServiceById(service.id)
-                    if(item != null)
-                        dao.updateService(service)
-                    else
-                        dao.insertService(service)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Package.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var packageEntity = PackageEntity(
-                    id = obj.getString("id"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    supplierId = obj.optInt("supplierId"),
-                    name = obj.optString("name"),
-                    baseAmount = obj.optInt("baseAmount"),
-                    //catalogId = obj.optString("catalogId"),
-                    weight = obj.optDouble("weight"),
-                    height = obj.optDouble("height"),
-                    width = obj.optDouble("width"),
-                    volume = obj.optDouble("volume"),
-                )
-                    var item = dao.getPackageEntityById(packageEntity.id)
-                    if(item != null)
-                        dao.updatePackageEntity(packageEntity)
-                    else
-                        dao.insertPackageItem(packageEntity)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.Movement.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var movement = Movement(
-                    id = obj.getString("id"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    catalogId = obj.getString("catalogId"),
-                    cellFromId = obj.getString("cellFromId"),
-                    cellToId = obj.getString("cellToId"),
-                    goodsId = obj.getString("goodsId"),
-                    qty = obj.getString("qty"),
-                    userId = obj.getLong("userId"),
-                    executedAt = obj.getLong("executedAt"),
-                    operationType = obj.optInt("operationType"),
-                    entityId = obj.optString("entityId"),
-                )
-                    var item = dao.getMovementById(movement.id)
-                    if(item != null)
-                        dao.updateMovement(movement)
-                    else
-                        dao.insertMovement(movement)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.SessionInventory.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var session = SessionInventory(
-                    id = obj.getString("id"),
-                    supplierId = obj.optInt("supplierId"),
-                    cellId = obj.optString("cellId"),
-                    prevSessionId = obj.optString("prevSessionId"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    startedAt = obj.optLong("startedAt"),
-                    finishedAt = obj.optLong("finishedAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other")
-                )
-                    var item = dao.getInventorySessionById(session.id)
-                    if(item != null)
-                        dao.updateInventorySession(session)
-                    else
-                        dao.insertInventorySession(session)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.InventoryDiffItem.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var diff = InventoryDiffItem(
-                    id = obj.getString("id"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    inventorySessionId = obj.getString("inventorySessionId"),
-                    catalogId = obj.getString("catalogId"),
-                    barcode = obj.getString("barcode"),
-                    isTE = obj.getBoolean("isTE"),
-                    parentCellId = obj.getString("parentCellId"),
-                    diffCount = obj.getInt("diffCount")
-                )
-                    var item = dao.getInventoryDiffItemById(diff.id)
-                    if(item != null)
-                        dao.updateInventoryDiffItem(diff)
-                    else
-                        dao.insertInventoryDiffItem(item)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.SessionPicker.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var session = SessionPicker(
-                    id = obj.getString("id"),
-                    supplierId = obj.optInt("supplierId"),
-                    outCellId = obj.optString("outCellId"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    startedAt = obj.optLong("startedAt"),
-                    finishedAt = obj.optLong("finishedAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                )
-                    var item = dao.getPickerSessionById(session.id)
-                    if(item != null)
-                        dao.updatePickerSession(session)
-                    else
-                        dao.insertPickerSession(session)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.PickerItem.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var pickerItem = PickerItem(
-                    id = obj.getString("id"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    sessionId = obj.getString("sessionId"),
-                    goodsId = obj.getString("goodsId"),
-                    cellId = obj.optString("cellId"),
-                    startedAt = obj.optLong("startedAt"),
-                    finishedAt = obj.optLong("finishedAt"),
-                )
-                    var item = dao.getPickerItemById(pickerItem.id)
-                    if (item != null)
-                        dao.updatePickerItem(pickerItem)
-                    else
-                        dao.insertPickerItem(pickerItem)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.SessionOutcome.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var session = SessionOutcome(
-                    id = obj.getString("id"),
-                    supplierId = obj.optInt("supplierId"),
-                    toCellId = obj.optString("toCellId"),
-                    outCellId = obj.optString("outCellId"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    startedAt = obj.optLong("startedAt"),
-                    finishedAt = obj.optLong("finishedAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    pickerSessionId = obj.optString("pickerSessionId")
-                )
-                    var item = dao.getOutcomeSessionById(session.id)
-                    if(item != null)
-                        dao.updateOutcomeSession(session)
-                    else
-                        dao.insertOutcomeSession(session)
-            }}
-        }
-        pairs.forEach {
-            if(it.first.ordinal ==  Entities.OutcomeItem.ordinal && it.second.length() != 0)
-            {it.second.toEntity { obj ->
-                var outcomeItem = OutcomeItem(
-                    id = obj.getString("id"),
-                    status = obj.getInt("status"),
-                    createdAt = obj.getLong("createdAt"),
-                    updatedAt = obj.getLong("updatedAt"),
-                    deletedAt = obj.optLong("deletedAt"),
-                    isDeleted = obj.getBoolean("isDeleted"),
-                    other = obj.optString("other"),
-                    sessionId = obj.getString("sessionId"),
-                    goodsId = obj.getString("goodsId"),
-                    cellId = obj.optString("cellId"),
-                )
-                    var item = dao.getOutcomeItemById(outcomeItem.id)
-                    if(item != null)
-                        dao.updateOutcomeItem(outcomeItem)
-                    else
-                        dao.insertOutcomeItem(outcomeItem)
-            }}
-        }
-
     }
 
     suspend fun generateDataForRequest(dao: Dao): MutableList<PullItem> {

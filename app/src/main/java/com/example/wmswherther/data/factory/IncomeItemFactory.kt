@@ -113,54 +113,7 @@ object IncomeItemFactory {
 
         return item
     }
-    /*fun copyTeOrNewTE(
-        goods: IncomeItem,
-        parentCellName: String,
-        haveCount: Int,
-        allCount: Int
-    ) : IncomeItem{
-        var item: IncomeItem = IncomeItem.TEItem(
-            typeCellId = goods.,
-            id = "",
-            catalogId = "",
-            supplierId = 9999)
 
-        if(goods is IncomeItem.TEItem) {
-            item = IncomeItem.NewGoodsItem(
-                goodsName = goods.goodsName,
-                catalogId = goods.catalogId,
-                supplierId = goods.supplierId,
-            )
-            item.isSelected = goods.isSelected
-            item.isExpanded = goods.isExpanded
-            item.isExpandable = goods.isExpandable
-            item.isShown = false
-            item.haveCount = haveCount
-            item.allCount = allCount
-            item.parentCellId = parentCellName
-            item.parentCellName = parentCellName
-            item.teCount = 0
-
-        }else if(goods is IncomeItem.GoodsItem){
-            item =  IncomeItem.GoodsItem(
-                goodsName = goods.goodsName,
-                id = goods.id,
-                catalogId = goods.catalogId,
-                supplierId = goods.supplierId,
-            )
-            item.isSelected = goods.isSelected
-            item.isExpanded = goods.isExpanded
-            item.isExpandable = goods.isExpandable
-            item.isShown = false
-            item.haveCount = haveCount
-            item.allCount = allCount
-            item.teCount = 0
-            item.parentCellId = parentCellName
-            item.parentCellName = parentCellName
-        }
-
-        return item
-    }*/
     fun copyGoodsPlusOne(
         goods: IncomeItem.GoodsItem
     ) : IncomeItem.GoodsItem{

@@ -20,6 +20,7 @@ import com.example.wmswherther.data.factory.ChangeFactory
 import com.example.wmswherther.data.factory.GoodsFactory
 import com.example.wmswherther.data.factory.IncomeItemFactory
 import com.example.wmswherther.data.factory.MovementFactory
+import com.example.wmswherther.data.factory.SessionIncomeFactory
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -236,7 +237,200 @@ class IncomeSessionViewModel : ViewModel() {
         updateSession(session, incomeRepo)
         deleteSession(session, incomeRepo)
     }
+    suspend fun finishSessionPartially(incomeRepo: IncomeRepository, sessionId: String): Boolean {
+        val session = incomeRepo.getIncomeSessionById(sessionId) ?: return false
+        val currentItems = items.value ?: return false
 
+        // 1. Валидация ТЕ: нельзя разделять одну ТЕ на две сессии
+        val teNames = currentItems.filterIsInstance<IncomeItem.TEItem>().map { it.teName }.toSet()
+        for (teName in teNames) {
+            val goodsInTe = currentItems.filterIsInstance<IncomeItem.GoodsItem>()
+                .filter { it.parentCellName == teName }
+
+            val hasAnyScanned = goodsInTe.any { it.haveCount > 0 }
+            val isAllScanned = goodsInTe.all { it.haveCount >= it.allCount }
+
+            // Если ТЕ начали сканировать, но отсканировали не полностью — прерываем
+            if (hasAnyScanned && !isAllScanned) {
+                return false
+            }
+        }
+
+        // 2. Разделяем ТЕ на принятые (поедут в старую сессию) и непринятые (уедут в новую)
+        val unacceptedTeNames = teNames.filter { teName ->
+            currentItems.filterIsInstance<IncomeItem.GoodsItem>()
+                .filter { it.parentCellName == teName }
+                .all { it.haveCount == 0 }
+        }.toSet()
+
+        // Обрабатываем только ПРИНЯТЫЕ ТЕ для текущей сессии
+        currentItems.forEach { item ->
+            if (item is IncomeItem.TEItem && item.teName !in unacceptedTeNames) {
+                prepareTeItem(item, incomeRepo, session)
+            }
+            if (item is IncomeItem.NewTEItem) {
+                prepareTeItem(item, incomeRepo, session)
+            }
+        }
+
+        // Обновляем parentCellId для элементов, которые остаются в текущей сессии
+        currentItems.forEach { item ->
+            if (item.parentCellName !in unacceptedTeNames) {
+                val cell = incomeRepo.getCellByName(item.parentCellName)
+                item.parentCellId = cell.id
+            }
+        }
+
+        // Список товаров (Goods), которые нужно перенести в новую сессию
+        val goodsForNewSession = mutableListOf<Goods>()
+
+        // 3. Обрабатываем товары
+        currentItems.forEach { item ->
+            when {
+                item is IncomeItem.GoodsItem && item.haveCount == item.allCount -> {
+                    prepareEqualItem(incomeRepo, item, session, sessionId)
+                }
+                item is IncomeItem.GoodsItem && item.haveCount > item.allCount -> {
+                    prepareMoreItem(incomeRepo, item, session, sessionId)
+                }
+                item is IncomeItem.GoodsItem && item.haveCount < item.allCount -> {
+                    val remainderGoods = preparePartiallyLessItem(
+                        incomeRepo = incomeRepo,
+                        goodsItem = item,
+                        session = session,
+                        sessionId = sessionId,
+                        isUnacceptedTe = item.parentCellName in unacceptedTeNames
+                    )
+                    if (remainderGoods != null) {
+                        goodsForNewSession.add(remainderGoods)
+                    }
+                }
+                item is IncomeItem.NewGoodsItem -> {
+                    prepareMoreNewItem(incomeRepo, item, session, sessionId)
+                }
+            }
+        }
+
+        // 4. Если есть непринятый остаток — создаем новую сессию с привязкой other = session.id
+        if (goodsForNewSession.isNotEmpty()) {
+            val newSession = SessionIncomeFactory.create(
+                supplierId = session.supplierId,
+                incomeCellId = session.incomeCellId,
+                toCellId = session.toCellId
+            ).copy(other = session.id)
+
+            val newSessionChange = ChangeFactory.create(
+                entityId = newSession.id,
+                supplierId = newSession.supplierId,
+                operationType = OperationType.InsertIncomeSession, // проверьте название enum
+                payload = Gson().toJson(newSession),
+                payloadBefore = Gson().toJson(newSession)
+            )
+            incomeRepo.insertIncomeSessionAsync(newSession, newSessionChange)
+
+            // Привязываем все остатки к новой сессии
+            for (remGoods in goodsForNewSession) {
+                val newIncomeItem = IncomeItemFactory.create(
+                    sessionId = newSession.id,
+                    goodsId = remGoods.id
+                )
+                val newItemChange = ChangeFactory.create(
+                    entityId = newIncomeItem.id,
+                    supplierId = newSession.supplierId,
+                    operationType = OperationType.InsertIncomeItem, // проверьте название enum
+                    payload = Gson().toJson(newIncomeItem),
+                    payloadBefore = Gson().toJson(newIncomeItem)
+                )
+                incomeRepo.insertIncomeItemAsync(newIncomeItem, newItemChange)
+            }
+        }
+
+        // 5. Закрываем и удаляем старую сессию (как при обычном завершении)
+        updateSession(session, incomeRepo)
+        deleteSession(session, incomeRepo)
+        return true
+    }
+    private suspend fun preparePartiallyLessItem(
+        incomeRepo: IncomeRepository,
+        goodsItem: IncomeItem.GoodsItem,
+        session: SessionIncome,
+        sessionId: String,
+        isUnacceptedTe: Boolean
+    ): Goods? {
+        val goods = incomeRepo.getGoodsById(goodsItem.id) ?: return null
+        val remainderAmount = goodsItem.allCount - goodsItem.haveCount
+
+        // Запоминаем исходную ячейку (если товар в непринятой ТЕ — это ячейка ТЕ, иначе ячейка приемки)
+        val originalCellId = goods.cellId
+
+        if (goodsItem.haveCount == 0) {
+            // В текущей сессии ничего не приняли — удаляем старую запись Goods без движения в less
+            val removeChange = ChangeFactory.create(
+                entityId = goods.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.DeleteGoods,
+                payload = Gson().toJson(goods),
+                payloadBefore = Gson().toJson(goods)
+            )
+            incomeRepo.deleteGoodsAsync(goods = goods, change = removeChange)
+        } else {
+            // Приняли часть (например, 2 из 7): обновляем старый Goods на 2 шт. и делаем доступным
+            val updatedGoods = goods.copy(
+                amount = goodsItem.haveCount,
+                isAvailable = true,
+                cellId = goodsItem.parentCellId
+            )
+            val updateGoodsChange = ChangeFactory.create(
+                entityId = goodsItem.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.UpdateGoods,
+                payload = Gson().toJson(updatedGoods),
+                payloadBefore = Gson().toJson(goods)
+            )
+            incomeRepo.updateGoodsAsync(updatedGoods, updateGoodsChange)
+
+            // Фиксируем приходное движение только на принятые 2 шт.
+            val incomeCell = incomeRepo.getCellByName("income")
+            val innerMovement = MovementFactory.create(
+                cellFromId = incomeCell.id,
+                cellToId = session.incomeCellId.toString(),
+                catalogId = goodsItem.catalogId,
+                goodsId = goodsItem.id,
+                qty = goodsItem.haveCount.toString(),
+                operationType = OperationType.IncomeMovement,
+                entityId = sessionId
+            )
+            val movementChange = ChangeFactory.create(
+                entityId = innerMovement.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.InsertMovement,
+                payload = Gson().toJson(innerMovement),
+                payloadBefore = Gson().toJson(innerMovement)
+            )
+            incomeRepo.insertMovementAsync(innerMovement, movementChange)
+        }
+
+        // Создаем новый Goods на остаток (например, 5 шт.) для новой сессии
+        if (remainderAmount > 0) {
+            val newGoods = GoodsFactory.create(
+                amount = remainderAmount,
+                cellId = if (isUnacceptedTe) originalCellId else (session.incomeCellId ?: originalCellId),
+                catalogId = goodsItem.catalogId,
+                isAvailable = false
+            )
+            val newGoodsChange = ChangeFactory.create(
+                payload = Gson().toJson(newGoods),
+                payloadBefore = Gson().toJson(newGoods),
+                entityId = newGoods.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.InsertGoods
+            )
+            incomeRepo.insertGoodsAsync(newGoods, newGoodsChange)
+            return newGoods
+        }
+
+        return null
+    }
     private suspend fun prepareIncomeItem(
         incomeRepo: IncomeRepository,
         session: SessionIncome,

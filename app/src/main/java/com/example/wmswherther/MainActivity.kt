@@ -597,6 +597,7 @@ class MainActivity : AppCompatActivity() {
                         var selectBtn = popupView.findViewById<Button>(R.id.btnSelectAll)
                         var deselectBtn = popupView.findViewById<Button>(R.id.btnDeselectAll)
                         var btnFinishSession = popupView.findViewById<Button>(R.id.btnFinishSession)
+                        var btnFinishPartSession = popupView.findViewById<Button>(R.id.btnPartingFinishSession)
                         val popupWindow = PopupWindow(
                             popupView,
                             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -607,6 +608,11 @@ class MainActivity : AppCompatActivity() {
                         btnFinishSession.setOnClickListener { view ->
                             viewModel.switchIncomeSessionActivity()
                             viewModel.switchIncomeSessionActivity()
+                            popupWindow.dismiss()
+                        }
+                        btnFinishPartSession.setOnClickListener { view ->
+                            viewModel.switchIncomeSessionPartSessionActivity()
+                            viewModel.switchIncomeSessionPartSessionActivity()
                             popupWindow.dismiss()
                         }
                         scanBtn.setOnClickListener { view ->

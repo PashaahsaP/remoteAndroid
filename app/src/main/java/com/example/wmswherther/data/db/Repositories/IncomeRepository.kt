@@ -48,10 +48,15 @@ class IncomeRepository (private val dao: Dao) {
         return dao.getAllMovement()
     }
     suspend fun getGoodsAndTheirCells(sessionId : String) : List<Pair<Goods?, Cell>>{
-       return dao!!.getAllIncomeItem()
-            .filter { item -> item.sessionId == sessionId}
-            .map { item ->  dao.getGoodsById(item.goodsId) }
-            .map { inner -> Pair(inner, dao.getCellById(inner!!.cellId)) }
+        val currentDao = dao ?: return emptyList()
+
+        return currentDao.getAllIncomeItem()
+            .filter { item -> item.sessionId == sessionId }
+            .mapNotNull { item ->
+                val goods = currentDao.getGoodsById(item.goodsId) ?: return@mapNotNull null
+                val cell = currentDao.getCellById(goods.cellId) ?: return@mapNotNull null
+                Pair(goods, cell)
+            }
     }
     suspend fun getGoodsById(goodsId : String) : Goods? {
         return dao.getGoodsById(goodsId)
@@ -98,5 +103,15 @@ class IncomeRepository (private val dao: Dao) {
 
     suspend fun deleteIncomeSessionAsync(session: SessionIncome, change: Change){
         dao.deleteIncomeSessionAsync(session, change)
+    }
+    suspend fun insertIncomeSessionAsync(session: SessionIncome, change: Change) {
+        dao.insertIncomeSessionAsync(session, change) // проверьте точное имя метода в Dao
+    }
+
+    suspend fun insertIncomeItemAsync(
+        incomeItem: com.example.wmswherther.data.db.Entityes.IncomeItem,
+        change: Change
+    ) {
+        dao.insertIncomeItemSync(incomeItem, change) // проверьте точное имя метода в Dao
     }
 }

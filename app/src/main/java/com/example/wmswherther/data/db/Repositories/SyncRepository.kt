@@ -101,6 +101,24 @@ class SyncRepository (
 
                 request.sendInventorySession(ip, inventorySession, client)
             }
+           OperationType.InsertIncomeSession.ordinal -> {
+
+               val incomeSession = Gson().fromJson(
+                   operation.payload,
+                   SessionIncome::class.java
+               )
+
+               request.sendIncomeSession(ip, incomeSession, client)
+           }
+           OperationType.InsertIncomeItem.ordinal -> {
+
+               val incomeItem = Gson().fromJson(
+                   operation.payload,
+                   IncomeItem::class.java
+               )
+
+               request.sendIncomeItem(ip, incomeItem, client)
+           }
             OperationType.UpdateCell.ordinal -> {
 
                 val cell = Gson().fromJson(

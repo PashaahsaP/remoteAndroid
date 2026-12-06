@@ -11,6 +11,7 @@ import com.example.wmswherther.data.db.Entityes.Barcode
 import com.example.wmswherther.data.db.Entityes.Catalog
 import com.example.wmswherther.data.db.Entityes.Cell
 import com.example.wmswherther.data.db.Entityes.Goods
+import com.example.wmswherther.data.db.Entityes.IncomeItem
 import com.example.wmswherther.data.db.Entityes.InventoryDiffItem
 import com.example.wmswherther.data.db.Entityes.Movement
 import com.example.wmswherther.data.db.Entityes.SessionIncome
@@ -789,6 +790,63 @@ class Request {
         val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
         val request = Request.Builder()
             .url("http://$ip:3000/inventorySession/")
+            .post(requestBody)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
+                val body = response.body?.string().orEmpty()
+                var jsonObj = JSONObject(body)
+                jsonObj
+            }
+        }
+    }
+    suspend fun sendIncomeItem(ip:String, incomeItem: IncomeItem, client: OkHttpClient) : JSONObject {
+        val json = JSONObject()
+            .put("id", incomeItem.id)
+            .put("sessionId", incomeItem.sessionId)
+            .put("goodsId", incomeItem.goodsId)
+            .put("status", incomeItem.status)
+            .put("createdAt", incomeItem.createdAt)
+            .put("updatedAt", incomeItem.updatedAt)
+            .put("deletedAt", incomeItem.deletedAt)
+            .put("isDeleted", incomeItem.isDeleted)
+            .put("other", incomeItem.other)
+            .toString()
+        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url("http://$ip:3000/incomeItem/")
+            .post(requestBody)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
+                val body = response.body?.string().orEmpty()
+                var jsonObj = JSONObject(body)
+                jsonObj
+            }
+        }
+    }
+    suspend fun sendIncomeSession(ip:String, incomeSession: SessionIncome, client: OkHttpClient) : JSONObject {
+        val json = JSONObject()
+            .put("id", incomeSession.id)
+            .put("supplierId", incomeSession.supplierId)
+            .put("incomeCellId", incomeSession.incomeCellId)
+            .put("toCellId", incomeSession.toCellId)
+            .put("status", incomeSession.status)
+            .put("createdAt", incomeSession.createdAt)
+            .put("startedAt", incomeSession.startedAt)
+            .put("finishedAt", incomeSession.finishedAt)
+            .put("updatedAt", incomeSession.updatedAt)
+            .put("deletedAt", incomeSession.deletedAt)
+            .put("isDeleted", incomeSession.isDeleted)
+            .put("other", incomeSession.other)
+            .toString()
+        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url("http://$ip:3000/incomeSession/")
             .post(requestBody)
             .build()
 

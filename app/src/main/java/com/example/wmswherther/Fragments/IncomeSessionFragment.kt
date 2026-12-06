@@ -165,6 +165,33 @@ class IncomeSessionFragment : Fragment() {
                 }
             }
         })
+        viewModel.IsPartFinishIncomeSession.observe(viewLifecycleOwner, { status ->
+            if(status) {
+                val currentCount = localViewModel.CurrentCountOfCount.value ?: 0
+                val totalCount = localViewModel.CountOfCount.value ?: 0
+                println("Count ${currentCount}  total ${totalCount}" )
+
+                if (currentCount   < totalCount && currentCount != 0) {
+                    val view = LayoutInflater.from(activity)
+                        .inflate(R.layout.dialog_income_session_part_finish, null)
+                    val btnYes = view.findViewById<Button>(R.id.btnYes)
+                    val btnNo = view.findViewById<Button>(R.id.btnNo)
+
+                    var dialog = AlertDialog.Builder(requireActivity())
+                        .setView(view)
+                        .create()
+
+                    btnYes.setOnClickListener {
+                        finishSessionPartialyAndReturnToPreviousFragment(incomeRepo, sessionId)
+                        dialog.dismiss()
+                    }
+                    btnNo.setOnClickListener {
+                        dialog.dismiss()
+                    }
+                    dialog.show()
+                }
+            }
+        })
         localViewModel.CurrentCountOfCount.observe(viewLifecycleOwner, {counter ->
             binding.tvLineCounter.text = "${counter.toString()}  /"
         })
@@ -493,6 +520,26 @@ class IncomeSessionFragment : Fragment() {
             }
             withContext(Dispatchers.Main) {
                 requireActivity().onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+    private fun finishSessionPartialyAndReturnToPreviousFragment(
+        incomeRepo: IncomeRepository,
+        sessionId: String?
+    ) {
+        lifecycleScope.launch {
+            val isSuccess = withContext(Dispatchers.IO) {
+                localViewModel.finishSessionPartially(incomeRepo, sessionId.toString())
+            }
+            if (isSuccess) {
+                requireActivity().onBackPressedDispatcher.onBackPressed()
+                // Закрываем экран приемки
+            } else {
+                Toast.makeText(
+                    requireContext(),
+                    "Нельзя частично принять ТЕ: отсканируйте все товары внутри ТЕ или завершите приемку полностью",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
