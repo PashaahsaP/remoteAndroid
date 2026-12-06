@@ -11,7 +11,7 @@
         android:id="@+id/btnScanningMode"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Scanning mode"
+        android:text="Режим сканирования"
         android:textColor="@color/regularBlue"
         android:background="@android:color/transparent"
         app:layout_constraintStart_toStartOf="parent"
@@ -20,7 +20,7 @@
         android:id="@+id/btnSelectAll"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Select all"
+        android:text="Выбрать все"
         android:textColor="@color/regularBlue"
         android:background="@android:color/transparent"
         app:layout_constraintStart_toStartOf="parent"
@@ -29,20 +29,29 @@
         android:id="@+id/btnDeselectAll"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Deselect all"
+        android:text="Снять выделение"
         android:textColor="@color/regularBlue"
         android:background="@android:color/transparent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/btnSelectAll" />
     <Button
-        android:id="@+id/btnFinishSession"
+        android:id="@+id/btnPartingFinishSession"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Finish"
+        android:text="Частично завершить приемку"
         android:textColor="@color/regularBlue"
         android:background="@android:color/transparent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/btnDeselectAll" />
+    <Button
+        android:id="@+id/btnFinishSession"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Закончить приемку"
+        android:textColor="@color/regularBlue"
+        android:background="@android:color/transparent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/btnPartingFinishSession" />
 
 
 </androidx.constraintlayout.widget.ConstraintLayout>
