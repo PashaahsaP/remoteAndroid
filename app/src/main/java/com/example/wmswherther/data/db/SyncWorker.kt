@@ -140,7 +140,7 @@ class SyncWorker(
         for (operation in operations) {
 
             repository.syncPush(
-                ip = "10.247.61.168",
+                ip = "192.168.0.11",
                 operation = operation
             )
 
@@ -149,13 +149,13 @@ class SyncWorker(
     }
 
     suspend fun pulling(dao: Dao, repository: SyncRepository, data: List<PullItem>) {
-        var result = repository.syncPull("10.247.61.168", data)
+        var result = repository.syncPull("192.168.0.11", data)
         prepareAndAppendData(dao, result)
     }
 
     suspend fun totalPulling(dao: Dao, repository: SyncRepository) {
         var data = generateDataForRequest(dao)
-        var result = repository.syncPull("10.247.61.168", data)
+        var result = repository.syncPull("192.168.0.11", data)
 
         prepareAndAppendData(dao, result)
 
@@ -165,7 +165,7 @@ class SyncWorker(
         dao: Dao,
         pairs: List<Pair<Entities, JSONArray>>
     ) {
-        val scope = CoroutineScope(Dispatchers.IO)
+        //val scope = CoroutineScope(Dispatchers.IO)
         pairs.forEach {
             if (it.first.ordinal == Entities.Supplier.ordinal && it.second.length() != 0) {
                 Log.d("Size", Gson().toJson(it.second))
@@ -179,20 +179,18 @@ class SyncWorker(
                         isDeleted = obj.getBoolean("isDeleted"),
                         other = obj.optString("other")
                     )
-                    scope.launch {
+                    //scope.launch {
                         var item = dao.getSupplierById(sup.id)
                         if(item != null)
                             dao.updateSupplier(sup)
                         else
                             dao.insertSupplier(sup)
-                    }
+                   // }
                 }
             }
 
         }
-        delay(150)
         pairs.forEach {
-
             if(it.first.ordinal ==  Entities.Catalog.ordinal && it.second.length() != 0) {
                 it.second.toEntity { obj ->
                     var catalog = Catalog(
@@ -206,17 +204,16 @@ class SyncWorker(
                         isDeleted = obj.getBoolean("isDeleted"),
                         other = obj.optString("other")
                     )
-                    scope.launch {
+                    //scope.launch {
                         var item = dao.getCatalogById(catalog.id)
                         if(item != null)
                             dao.updateCatalog(catalog)
                         else
                             dao.insertCatalog(catalog)
-                    }
+                    //}
                 }
             }
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.TypeCell.ordinal&& it.second.length() != 0) {
                 it.second.toEntity { obj ->
@@ -230,17 +227,14 @@ class SyncWorker(
                         isDeleted = obj.getBoolean("isDeleted"),
                         other = obj.optString("other")
                     )
-                    scope.launch {
                         var item = dao.getCellTypeById(type.id)
                         if(item != null)
                             dao.updateCellType(type)
                         else
                             dao.insertCellType(type)
-                    }
                 }
             }
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Cell.ordinal&& it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -255,16 +249,13 @@ class SyncWorker(
                     isDeleted = obj.getBoolean("isDeleted"),
                     other = obj.optString("other")
                 )
-                scope.launch {
                     var item = dao.getCellById(cell.id)
                     if(item != null)
                         dao.updateCell(cell)
                     else
                         dao.insertCell(cell)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Credential.ordinal&& it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -277,16 +268,13 @@ class SyncWorker(
                     isDeleted = obj.getBoolean("isDeleted"),
                     other = obj.optString("other")
                 )
-                scope.launch {
                     var item = dao.getCredentialById(crd.id)
                     if(item != null)
                         dao.updateCredential(crd)
                     else
                         dao.insertCredential(crd)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.User.ordinal&& it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -301,16 +289,13 @@ class SyncWorker(
                     isDeleted = obj.getBoolean("isDeleted"),
                     other = obj.optString("other")
                 )
-                scope.launch {
                     var item = dao.getUserById(user.id)
                     if(item != null)
                         dao.updateUser(user)
                     else
                         dao.insertUser(user)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Goods.ordinal&& it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -327,16 +312,13 @@ class SyncWorker(
                     other = obj.optString("other")
                 )
 
-                scope.launch {
                     var item = dao.getGoodsById(goods.id)
                     if(item != null)
                         dao.updateGoods(goods)
                     else
                         dao.insertGoods(goods)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Barcode.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -352,16 +334,13 @@ class SyncWorker(
                     other = obj.optString("other")
                 )
 
-                scope.launch {
                     var item = dao.getBarcodeById(bar.id)
                     if(item != null)
                         dao.updateBarcode(bar)
                     else
                         dao.insertBarcode(bar)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Batches.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -376,16 +355,13 @@ class SyncWorker(
                     other = obj.optString("other")
                 )
 
-                scope.launch {
                     var item = dao.getBatcheById(batch.id)
                     if(item != null)
                         dao.updateBatch(batch)
                     else
                         dao.insertBatch(batch)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.TrueSign.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -400,16 +376,13 @@ class SyncWorker(
                     name = obj.optString("name"),
                     other = obj.optString("other"),
                 )
-                scope.launch {
                     var item = dao.getTrueSingById(trueSing.id)
                     if(item != null)
                         dao.updateTrueSing(trueSing)
                     else
                         dao.insertTrueSign(trueSing)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.SessionIncome.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -428,16 +401,13 @@ class SyncWorker(
                     isDeleted = obj.getBoolean("isDeleted"),
                     other = obj.optString("other")
                 )
-                scope.launch {
                     var item = dao.getIncomeSessionById(session.id)
                     if(item != null)
                         dao.updateIncomeSession(session)
                     else
                         dao.insertIncomeSession(session)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.IncomeItem.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -452,16 +422,13 @@ class SyncWorker(
                     sessionId = obj.getString("sessionId"),
                     goodsId = obj.getString("goodsId"),
                 )
-                scope.launch {
                     var item = dao.getIncomeItemById(incomeItem.id)
                     if(item != null)
                         dao.updateIncomeItem(incomeItem)
                     else
                         dao.insertIncomeItem(incomeItem)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Service.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -475,16 +442,13 @@ class SyncWorker(
                     supplierId = obj.optInt("supplierId"),
                     name = obj.getString("name"),
                 )
-                scope.launch {
                     var item = dao.getServiceById(service.id)
                     if(item != null)
                         dao.updateService(service)
                     else
                         dao.insertService(service)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Package.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -504,16 +468,13 @@ class SyncWorker(
                     width = obj.optDouble("width"),
                     volume = obj.optDouble("volume"),
                 )
-                scope.launch {
                     var item = dao.getPackageEntityById(packageEntity.id)
                     if(item != null)
                         dao.updatePackageEntity(packageEntity)
                     else
                         dao.insertPackageItem(packageEntity)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.Movement.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -533,16 +494,13 @@ class SyncWorker(
                     operationType = obj.optInt("operationType"),
                     entityId = obj.optString("entityId"),
                 )
-                scope.launch {
                     var item = dao.getMovementById(movement.id)
                     if(item != null)
                         dao.updateMovement(movement)
                     else
                         dao.insertMovement(movement)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.SessionInventory.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -560,16 +518,13 @@ class SyncWorker(
                     isDeleted = obj.getBoolean("isDeleted"),
                     other = obj.optString("other")
                 )
-                scope.launch {
                     var item = dao.getInventorySessionById(session.id)
                     if(item != null)
                         dao.updateInventorySession(session)
                     else
                         dao.insertInventorySession(session)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.InventoryDiffItem.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -588,16 +543,13 @@ class SyncWorker(
                     parentCellId = obj.getString("parentCellId"),
                     diffCount = obj.getInt("diffCount")
                 )
-                scope.launch {
                     var item = dao.getInventoryDiffItemById(diff.id)
                     if(item != null)
                         dao.updateInventoryDiffItem(diff)
                     else
                         dao.insertInventoryDiffItem(item)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.SessionPicker.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -614,16 +566,13 @@ class SyncWorker(
                     isDeleted = obj.getBoolean("isDeleted"),
                     other = obj.optString("other"),
                 )
-                scope.launch {
                     var item = dao.getPickerSessionById(session.id)
                     if(item != null)
                         dao.updatePickerSession(session)
                     else
                         dao.insertPickerSession(session)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.PickerItem.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -641,16 +590,13 @@ class SyncWorker(
                     startedAt = obj.optLong("startedAt"),
                     finishedAt = obj.optLong("finishedAt"),
                 )
-                scope.launch {
                     var item = dao.getPickerItemById(pickerItem.id)
                     if (item != null)
                         dao.updatePickerItem(pickerItem)
                     else
                         dao.insertPickerItem(pickerItem)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.SessionOutcome.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -669,16 +615,13 @@ class SyncWorker(
                     other = obj.optString("other"),
                     pickerSessionId = obj.optString("pickerSessionId")
                 )
-                scope.launch {
                     var item = dao.getOutcomeSessionById(session.id)
                     if(item != null)
                         dao.updateOutcomeSession(session)
                     else
                         dao.insertOutcomeSession(session)
-                }
             }}
         }
-        delay(150)
         pairs.forEach {
             if(it.first.ordinal ==  Entities.OutcomeItem.ordinal && it.second.length() != 0)
             {it.second.toEntity { obj ->
@@ -694,16 +637,13 @@ class SyncWorker(
                     goodsId = obj.getString("goodsId"),
                     cellId = obj.optString("cellId"),
                 )
-                scope.launch {
                     var item = dao.getOutcomeItemById(outcomeItem.id)
                     if(item != null)
                         dao.updateOutcomeItem(outcomeItem)
                     else
                         dao.insertOutcomeItem(outcomeItem)
-                }
             }}
         }
-        delay(150)
 
     }
 
@@ -739,7 +679,7 @@ class SyncWorker(
         return data
     }
 }
-fun <T> JSONArray.toEntity(mapper: (JSONObject) -> T): List<T> {
+inline fun <T> JSONArray.toEntity(mapper: (JSONObject) -> T): List<T> {
     return (0 until length()).map { index ->
         mapper(getJSONObject(index))
     }

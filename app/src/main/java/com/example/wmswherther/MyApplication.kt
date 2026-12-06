@@ -11,7 +11,7 @@ public class MyApplication : Application() {
         super.onCreate()
 
         val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
-        val serverLogUrl = "http://192.168.0.11:3000/api/logs/tsd"
+        val serverLogUrl = "http://10.247.61.168:3000/api/logs/tsd"
 
         // Инициализируем один раз на весь жизненный цикл приложения
         Timber.plant(RemoteLoggingTree(serverLogUrl, deviceId))

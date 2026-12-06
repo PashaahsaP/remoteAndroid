@@ -210,43 +210,73 @@ class IncomeSessionAdapter(
                 }
                 holder.bind(item)
             }
-            is IncomeSessionExpandedViewHolder ->{
+            is IncomeSessionExpandedViewHolder -> {
                 holder.tvLeft.text = item.getName()
                 holder.container.setOnClickListener {
-                    var value = localViewModel.stack.removeLast().toList()
+                    val currentTeName = item.getName()
+                    val currentItems = localViewModel.items.value.orEmpty()
+
+                    // 1. Выносим подсчет ДО циклов и исправляем item вместо elem
+                    // Считаем только товары, которые лежат непосредственно в этой ТЕ
+                    val childGoods = currentItems.filter {
+                        (it is IncomeItem.GoodsItem || it is IncomeItem.NewGoodsItem) &&
+                                it.parentCellName == currentTeName
+                    }
+                    val have = childGoods.sumOf { it.haveCount }
+                    val total = childGoods.sumOf { it.allCount }
+
+                    // Достаем предыдущий экран из стека
+                    val previousStackList = localViewModel.stack.removeLast().toList()
                     localViewModel.cellStack.removeLast()
                     localViewModel.setCellName(localViewModel.cellStack.last())
-                    for (elem in value){
-                        var have = localViewModel.items.value
-                            ?.filter { item -> (item is IncomeItem.GoodsItem || item is IncomeItem.NewGoodsItem) }
-                            ?.sumOf { inner -> inner.haveCount }
 
-                        var total = localViewModel.items.value
-                            ?.filter { item -> (elem is IncomeItem.GoodsItem || elem is IncomeItem.NewGoodsItem) }
-                            ?.sumOf { inner -> inner.allCount }
-
-                        localViewModel.items.value?.forEach { item ->
-                            if(item.getName() == elem.getName()){// если найден элемент тот же в предыдущем стеке то надо закрыть его(тип поменять)
-                                elem.isExpanded = false
-                                if(have != total &&  (elem is IncomeItem.TEItem || elem is IncomeItem.NewTEItem))
-                                    elem.haveCount = 0
-                            }
-                            if( item.getName() == elem.parentCellName){// товар в те который был надо спрятать также
-                                elem.isExpanded = false
-                                elem.isShown = false
-                            }
-                            if( (elem is IncomeItem.GoodsItem || elem is IncomeItem.NewGoodsItem) //меняем количество только у товара а не у те. берется количество товара у вложенности и копируется в предыдущий элемент стека
-                                    && elem.getCatalogIdOfItem() == item.getCatalogIdOfItem()
-                                    && item.parentCellName == elem.parentCellName){
-                                elem.haveCount = item.haveCount
-                            }
+                    // 2. Обновляем элементы предыдущего списка
+                    for (elem in previousStackList) {
+                        // Если это сама ТЕ, из которой мы только что вышли
+                        if (elem.getName() == currentTeName && (elem is IncomeItem.TEItem || elem is IncomeItem.NewTEItem)) {
+                            elem.isExpanded = false
+                            // Если все товары внутри собраны (и список не пуст) -> 1, иначе -> 0
+                            elem.haveCount = if (total > 0 && have >= total) 1 else 0
                         }
 
+                        // Прячем дочерние элементы, которые лежали внутри этой ТЕ
+                        if (elem.parentCellName == currentTeName) {
+                            elem.isExpanded = false
+                            elem.isShown = false
+                        }
+
+                        // Переносим обновленное количество (haveCount) из текущего списка в стек
+                        if (elem is IncomeItem.GoodsItem || elem is IncomeItem.NewGoodsItem) {
+                            val updatedChild = currentItems.find {
+                                it.getCatalogIdOfItem() == elem.getCatalogIdOfItem() &&
+                                        it.parentCellName == elem.parentCellName
+                            }
+                            if (updatedChild != null) {
+                                elem.haveCount = updatedChild.haveCount
+                                elem.teCount = updatedChild.teCount
+                            }
+                        }
                     }
 
-                    localViewModel.updateItems(value)
-                }
+                    // Если в ТЕ отсканировали НОВЫЙ товар, которого еще не было в previousStackList,
+                    // его нужно добавить в общий список (скрытым), иначе при выходе он потеряется (см. ваш TODO внизу файла!)
+                    val resultList = previousStackList.toMutableList()
+                    for (curr in currentItems) {
+                        if (curr.parentCellName == currentTeName) {
+                            val existsInStack = previousStackList.any {
+                                it.getCatalogIdOfItem() == curr.getCatalogIdOfItem() &&
+                                        it.parentCellName == curr.parentCellName
+                            }
+                            if (!existsInStack) {
+                                curr.isExpanded = false
+                                curr.isShown = false
+                                resultList.add(curr)
+                            }
+                        }
+                    }
 
+                    localViewModel.updateItems(resultList)
+                }
             }
             is IncomeSessionCollapsedViewHolder ->{
                 holder.tvLeft.text = item.getName()

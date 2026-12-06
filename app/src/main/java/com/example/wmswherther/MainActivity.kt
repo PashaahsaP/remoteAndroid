@@ -51,6 +51,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.os.PowerManager
+import androidx.appcompat.app.AppCompatDelegate
+
 data class SupplierItem(val id: Int, val text: String)
 
 class MainActivity : AppCompatActivity() {
@@ -115,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
 
 
 
