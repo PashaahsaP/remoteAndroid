@@ -85,6 +85,9 @@ class IncomeRepository (private val dao: Dao) {
     suspend fun getCellTypes() : List<CellType>{
         return dao.getCellTypes()
     }
+    suspend fun getGoodsByCellId(cellId: String) : List<Goods>{
+        return dao.getGoodsByCellId(cellId)
+    }
     suspend fun insertMovementAsync(movement: Movement, change: Change){
         dao.insertMovementSync(movement, change)
     }

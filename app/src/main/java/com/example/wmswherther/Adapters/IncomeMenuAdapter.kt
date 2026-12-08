@@ -8,15 +8,28 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.add
 import androidx.fragment.app.commit
 import androidx.fragment.app.replace
+import androidx.lifecycle.viewModelScope
 import androidx.recyclerview.widget.RecyclerView
 import com.example.wmsRemote.R
+import com.example.wmsRemote.data.enums.OperationType
 import com.example.wmswherther.Classes.TaskMenuItem
 import com.example.wmswherther.Classes.UiState
 import com.example.wmswherther.Fragments.IncomeFragment
 import com.example.wmswherther.Fragments.IncomeSessionFragment
+import com.example.wmswherther.data.db.Repositories.IncomeRepository
+import com.example.wmswherther.data.factory.ChangeFactory
+import com.example.wmswherther.viewModel.IncomeMenuViewModel
 import com.example.wmswherther.viewModel.MainViewModel
+import com.google.gson.Gson
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
-class IncomeMenuAdapter(var data: List<TaskMenuItem>,var fragment: Fragment, var viewModel: MainViewModel): RecyclerView.Adapter<IncomeMenuViewHolder>() {
+class IncomeMenuAdapter(
+    var data: List<TaskMenuItem>,
+    var fragment: Fragment,
+    var viewModel: MainViewModel,
+    var incomeRepo: IncomeRepository
+): RecyclerView.Adapter<IncomeMenuViewHolder>() {
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int
@@ -42,7 +55,9 @@ class IncomeMenuAdapter(var data: List<TaskMenuItem>,var fragment: Fragment, var
                 putString("id", data[position].number.toString())//number contain sessionId
             }
             newFragment.arguments = bundle
-
+            viewModel.viewModelScope.launch {
+                setStartSessionTime(sessionId = data[position].number, incomeRepo)
+            }
             fragment.parentFragmentManager.commit {
                 setCustomAnimations(
                     R.anim.slide_in_right, // enter
@@ -74,4 +89,18 @@ class IncomeMenuAdapter(var data: List<TaskMenuItem>,var fragment: Fragment, var
 
     }
 
+}
+suspend fun setStartSessionTime(sessionId: String, incomeRepo: IncomeRepository){
+    var session = incomeRepo.getIncomeSessionById(sessionId)
+    if(session != null) {
+        var newSession = session.copy(startedAt = System.currentTimeMillis())
+        var change = ChangeFactory.create(
+            payloadBefore = Gson().toJson(session),
+            payload = Gson().toJson(newSession),
+            operationType = OperationType.UpdateIncomeSession,
+            entityId = sessionId,
+            supplierId = session.supplierId
+        )
+        incomeRepo.updateIncomeSessionAsync(newSession, change)
+    }
 }

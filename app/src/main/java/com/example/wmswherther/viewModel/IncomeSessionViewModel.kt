@@ -9,12 +9,15 @@ import com.example.wmswherther.data.db.Entityes.Cell
 import com.example.wmsRemote.data.enums.OperationType
 import com.example.wmsRemote.data.enums.StatusType
 import com.example.wmswherther.Classes.IncomeItem
+import com.example.wmswherther.Classes.MoveSessionItem
+import com.example.wmswherther.Classes.UiState
 import com.example.wmswherther.data.db.Entityes.Barcode
 import com.example.wmswherther.data.db.Entityes.Change
 import com.example.wmswherther.data.db.Entityes.Goods
 import com.example.wmswherther.data.db.Entityes.Movement
 import com.example.wmswherther.data.db.Entityes.SessionIncome
 import com.example.wmswherther.data.db.Repositories.IncomeRepository
+import com.example.wmswherther.data.db.Repositories.MoveeRepository
 import com.example.wmswherther.data.factory.CellFactory
 import com.example.wmswherther.data.factory.ChangeFactory
 import com.example.wmswherther.data.factory.GoodsFactory
@@ -359,43 +362,36 @@ class IncomeSessionViewModel : ViewModel() {
     ): Goods? {
         val goods = incomeRepo.getGoodsById(goodsItem.id) ?: return null
         val remainderAmount = goodsItem.allCount - goodsItem.haveCount
-
-        // Запоминаем исходную ячейку (если товар в непринятой ТЕ — это ячейка ТЕ, иначе ячейка приемки)
         val originalCellId = goods.cellId
 
         if (goodsItem.haveCount == 0) {
-            // В текущей сессии ничего не приняли — удаляем старую запись Goods без движения в less
+            // Ничего не приняли в текущей сессии — удаляем старую запись Goods
+            val time = System.currentTimeMillis()
             val removeChange = ChangeFactory.create(
                 entityId = goods.id,
                 supplierId = session.supplierId,
                 operationType = OperationType.DeleteGoods,
-                payload = Gson().toJson(goods),
+                payload = Gson().toJson(goods.copy(updatedAt = time)),
                 payloadBefore = Gson().toJson(goods)
             )
-            incomeRepo.deleteGoodsAsync(goods = goods, change = removeChange)
+            incomeRepo.deleteGoodsAsync(goods.copy(updatedAt = time), removeChange)
         } else {
-            // Приняли часть (например, 2 из 7): обновляем старый Goods на 2 шт. и делаем доступным
-            val updatedGoods = goods.copy(
-                amount = goodsItem.haveCount,
-                isAvailable = true,
-                cellId = goodsItem.parentCellId
+            // Приняли часть: складываем с товаром в целевой ячейке или активируем
+            val finalGoodsId = mergeOrActivateGoodsInCell(
+                incomeRepo = incomeRepo,
+                session = session,
+                catalogId = goodsItem.catalogId,
+                targetCellId = goodsItem.parentCellId,
+                acceptedAmount = goodsItem.haveCount,
+                sourceGoods = goods
             )
-            val updateGoodsChange = ChangeFactory.create(
-                entityId = goodsItem.id,
-                supplierId = session.supplierId,
-                operationType = OperationType.UpdateGoods,
-                payload = Gson().toJson(updatedGoods),
-                payloadBefore = Gson().toJson(goods)
-            )
-            incomeRepo.updateGoodsAsync(updatedGoods, updateGoodsChange)
 
-            // Фиксируем приходное движение только на принятые 2 шт.
             val incomeCell = incomeRepo.getCellByName("income")
             val innerMovement = MovementFactory.create(
                 cellFromId = incomeCell.id,
                 cellToId = session.incomeCellId.toString(),
                 catalogId = goodsItem.catalogId,
-                goodsId = goodsItem.id,
+                goodsId = finalGoodsId,
                 qty = goodsItem.haveCount.toString(),
                 operationType = OperationType.IncomeMovement,
                 entityId = sessionId
@@ -410,7 +406,8 @@ class IncomeSessionViewModel : ViewModel() {
             incomeRepo.insertMovementAsync(innerMovement, movementChange)
         }
 
-        // Создаем новый Goods на остаток (например, 5 шт.) для новой сессии
+        // Непринятый остаток (isAvailable = false) не складываем с доступными товарами,
+        // а создаем отдельной записью для новой сессии приемки
         if (remainderAmount > 0) {
             val newGoods = GoodsFactory.create(
                 amount = remainderAmount,
@@ -645,185 +642,240 @@ class IncomeSessionViewModel : ViewModel() {
         println("end prepareLessItem")
     }
 
-    private suspend fun prepareMoreItem(
-        incomeRepo: IncomeRepository,
-        goodsItem: IncomeItem.GoodsItem,
-        session: SessionIncome,
-        sessionId: String
-    ) {
-        println("in prepareMoreItem")
-        var goods = incomeRepo.getGoodsById(goodsItem.id)
-        // если больше то
-        // создать перемещение в More
-        var cellMore = incomeRepo.getCellByName("more")
-        var diffMove = MovementFactory.create(
-            cellFromId = cellMore.id,
-            cellToId = goods!!.cellId,
-            catalogId = goodsItem.catalogId,
-            goodsId = goods!!.id,
-            qty = (goodsItem.haveCount - goodsItem.allCount).toString(),
-            operationType = OperationType.MoreMovement,
-            entityId = goodsItem.id
-        )
+private suspend fun prepareMoreItem(
+    incomeRepo: IncomeRepository,
+    goodsItem: IncomeItem.GoodsItem,
+    session: SessionIncome,
+    sessionId: String
+) {
+    val goods = incomeRepo.getGoodsById(goodsItem.id) ?: return
+    val cellMore = incomeRepo.getCellByName("more")
 
-        var moreChange = ChangeFactory.create(
-            entityId = diffMove.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertMovement,
-            payload = Gson().toJson(diffMove),
-            payloadBefore = Gson().toJson(diffMove),
-        )
-        incomeRepo.insertMovementAsync(diffMove, moreChange)
+    val finalGoodsId = mergeOrActivateGoodsInCell(
+        incomeRepo = incomeRepo,
+        session = session,
+        catalogId = goodsItem.catalogId,
+        targetCellId = goodsItem.parentCellId,
+        acceptedAmount = goodsItem.haveCount,
+        sourceGoods = goods
+    )
 
-        // увеличить количество товара в основном goods
-        // обновить статус goods
-        var updateGoodsChange = ChangeFactory.create(
-            entityId = goodsItem.id,
+    val diffMove = MovementFactory.create(
+        cellFromId = cellMore.id,
+        cellToId = goodsItem.parentCellId,
+        catalogId = goodsItem.catalogId,
+        goodsId = finalGoodsId,
+        qty = (goodsItem.haveCount - goodsItem.allCount).toString(),
+        operationType = OperationType.MoreMovement,
+        entityId = goodsItem.id
+    )
+    val moreChange = ChangeFactory.create(
+        entityId = diffMove.id,
+        supplierId = session.supplierId,
+        operationType = OperationType.InsertMovement,
+        payload = Gson().toJson(diffMove),
+        payloadBefore = Gson().toJson(diffMove)
+    )
+    incomeRepo.insertMovementAsync(diffMove, moreChange)
+
+    val incomeCell = incomeRepo.getCellByName("income")
+    val innerMovement = MovementFactory.create(
+        cellFromId = incomeCell.id,
+        cellToId = session.incomeCellId.toString(),
+        catalogId = goodsItem.catalogId,
+        goodsId = finalGoodsId,
+        qty = goodsItem.haveCount.toString(),
+        operationType = OperationType.IncomeMovement,
+        entityId = sessionId
+    )
+    val movementChange = ChangeFactory.create(
+        entityId = innerMovement.id,
+        supplierId = session.supplierId,
+        operationType = OperationType.InsertMovement,
+        payload = Gson().toJson(innerMovement),
+        payloadBefore = Gson().toJson(innerMovement)
+    )
+    incomeRepo.insertMovementAsync(innerMovement, movementChange)
+}
+
+private suspend fun prepareMoreNewItem(
+    incomeRepo: IncomeRepository,
+    goodsItem: IncomeItem.NewGoodsItem,
+    session: SessionIncome,
+    sessionId: String
+) {
+    val finalGoodsId = mergeOrActivateGoodsInCell(
+        incomeRepo = incomeRepo,
+        session = session,
+        catalogId = goodsItem.catalogId,
+        targetCellId = goodsItem.parentCellId,
+        acceptedAmount = goodsItem.haveCount,
+        sourceGoods = null // Нового товара еще нет в БД
+    )
+
+    val cellMore = incomeRepo.getCellByName("more")
+    val diffMove = MovementFactory.create(
+        cellFromId = cellMore.id,
+        cellToId = goodsItem.parentCellId,
+        catalogId = goodsItem.catalogId,
+        goodsId = finalGoodsId,
+        qty = (goodsItem.haveCount - goodsItem.allCount).toString(),
+        operationType = OperationType.MoreMovement,
+        entityId = finalGoodsId
+    )
+    val moreChange = ChangeFactory.create(
+        entityId = diffMove.id,
+        supplierId = session.supplierId,
+        operationType = OperationType.InsertMovement,
+        payload = Gson().toJson(diffMove),
+        payloadBefore = Gson().toJson(diffMove)
+    )
+    incomeRepo.insertMovementAsync(diffMove, moreChange)
+
+    val incomeCell = incomeRepo.getCellByName("income")
+    val innerMovement = MovementFactory.create(
+        cellFromId = incomeCell.id,
+        cellToId = session.incomeCellId.toString(),
+        catalogId = goodsItem.catalogId,
+        goodsId = finalGoodsId,
+        qty = goodsItem.haveCount.toString(),
+        operationType = OperationType.IncomeMovement,
+        entityId = sessionId
+    )
+    val movementChange = ChangeFactory.create(
+        entityId = innerMovement.id,
+        supplierId = session.supplierId,
+        operationType = OperationType.InsertMovement,
+        payload = Gson().toJson(innerMovement),
+        payloadBefore = Gson().toJson(innerMovement)
+    )
+    incomeRepo.insertMovementAsync(innerMovement, movementChange)
+}
+
+
+private suspend fun prepareEqualItem(
+    incomeRepo: IncomeRepository,
+    goodsItem: IncomeItem.GoodsItem,
+    session: SessionIncome,
+    sessionId: String
+) {
+    val innerGoods = incomeRepo.getGoodsById(goodsItem.id) ?: return
+
+    val finalGoodsId = mergeOrActivateGoodsInCell(
+        incomeRepo = incomeRepo,
+        session = session,
+        catalogId = innerGoods.catalogId,
+        targetCellId = goodsItem.parentCellId,
+        acceptedAmount = innerGoods.amount,
+        sourceGoods = innerGoods
+    )
+
+    val incomeCell = incomeRepo.getCellByName("income")
+    val toCellId = session.toCellId?.toString() ?: session.incomeCellId.toString()
+    val innerMovement = MovementFactory.create(
+        cellFromId = incomeCell.id,
+        cellToId = toCellId,
+        catalogId = innerGoods.catalogId,
+        goodsId = finalGoodsId,
+        qty = innerGoods.amount.toString(),
+        operationType = OperationType.IncomeMovement,
+        entityId = sessionId
+    )
+    val movementChange = ChangeFactory.create(
+        entityId = innerMovement.id,
+        supplierId = session.supplierId,
+        operationType = OperationType.InsertMovement,
+        payload = Gson().toJson(innerMovement),
+        payloadBefore = Gson().toJson(innerMovement)
+    )
+    incomeRepo.insertMovementAsync(innerMovement, movementChange)
+}
+
+
+private suspend fun mergeOrActivateGoodsInCell(
+    incomeRepo: IncomeRepository,
+    session: SessionIncome,
+    catalogId: String,
+    targetCellId: String,
+    acceptedAmount: Int,
+    sourceGoods: Goods? // null, если это NewGoodsItem
+): String {
+    // Получаем все товары в целевой ячейке (проверьте название метода в IncomeRepository)
+    val goodsInTargetCell = incomeRepo.getGoodsByCellId(targetCellId)
+
+    // Ищем существующий ДОСТУПНЫЙ товар с таким же catalogId
+    val existingGoods = goodsInTargetCell.firstOrNull {
+        it.catalogId == catalogId &&
+                it.isAvailable &&
+                it.id != sourceGoods?.id
+    }
+
+    return if (existingGoods != null) {
+        // 1. Аналог updateGoodsInDestinationCell: складываем количество с товаром в ячейке
+        val mergedGoods = existingGoods.copy(
+            amount = existingGoods.amount + acceptedAmount,
+            updatedAt = System.currentTimeMillis()
+        )
+        val updateChange = ChangeFactory.create(
+            entityId = existingGoods.id,
             supplierId = session.supplierId,
             operationType = OperationType.UpdateGoods,
-            payload = Gson().toJson(goods.copy(amount = goodsItem.haveCount, isAvailable = true, cellId =  goodsItem.parentCellId)),
-            payloadBefore =  Gson().toJson(goodsItem)
+            payload = Gson().toJson(mergedGoods),
+            payloadBefore = Gson().toJson(existingGoods)
         )
-        incomeRepo.updateGoodsAsync(
-            goods.copy(amount = goodsItem.haveCount, isAvailable = true, cellId =  goodsItem.parentCellId),
-            updateGoodsChange
-        )
+        incomeRepo.updateGoodsAsync(mergedGoods, updateChange)
 
-        // создать перемещение
-        var incomeCell = incomeRepo.getCellByName("income")
-        var innerMovement = MovementFactory.create(
-            cellFromId = incomeCell.id,
-            cellToId = session.incomeCellId.toString(),
-            catalogId = goodsItem.catalogId,
-            goodsId = goodsItem.id,
-            qty = goodsItem.haveCount.toString(),
-            operationType = OperationType.IncomeMovement,
-            entityId = sessionId
-        )
+        // 2. Аналог updateOrRemoveGoodsInSource: если была исходная запись сессии — удаляем её, чтобы не плодить дубли
+        if (sourceGoods != null) {
+            val time = System.currentTimeMillis()
+            val deleteChange = ChangeFactory.create(
+                entityId = sourceGoods.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.DeleteGoods,
+                payload = Gson().toJson(sourceGoods.copy(updatedAt = time)),
+                payloadBefore = Gson().toJson(sourceGoods)
+            )
+            incomeRepo.deleteGoodsAsync(sourceGoods.copy(updatedAt = time), deleteChange)
+        }
 
-        var movementChange = ChangeFactory.create(
-            entityId = innerMovement.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertMovement,
-            payload = Gson().toJson(innerMovement),
-            payloadBefore = Gson().toJson(innerMovement)
-
-        )
-        incomeRepo.insertMovementAsync(innerMovement, movementChange)
-        println("end prepareMoreItem")
+        existingGoods.id // Возвращаем ID итоговой записи для Movement
+    } else {
+        // В ячейке такого товара еще нет — переводим текущий в доступный или создаем новый
+        if (sourceGoods != null) {
+            val activatedGoods = sourceGoods.copy(
+                amount = acceptedAmount,
+                isAvailable = true,
+                cellId = targetCellId,
+                updatedAt = System.currentTimeMillis()
+            )
+            val updateChange = ChangeFactory.create(
+                entityId = sourceGoods.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.UpdateGoods,
+                payload = Gson().toJson(activatedGoods),
+                payloadBefore = Gson().toJson(sourceGoods)
+            )
+            incomeRepo.updateGoodsAsync(activatedGoods, updateChange)
+            sourceGoods.id
+        } else {
+            val newGoods = GoodsFactory.create(
+                amount = acceptedAmount,
+                cellId = targetCellId,
+                catalogId = catalogId,
+                isAvailable = true
+            )
+            val insertChange = ChangeFactory.create(
+                entityId = newGoods.id,
+                supplierId = session.supplierId,
+                operationType = OperationType.InsertGoods,
+                payload = Gson().toJson(newGoods),
+                payloadBefore = Gson().toJson(newGoods)
+            )
+            incomeRepo.insertGoodsAsync(newGoods, insertChange)
+            newGoods.id
+        }
     }
-
-    private suspend fun prepareMoreNewItem(
-        incomeRepo: IncomeRepository,
-        goodsItem: IncomeItem.NewGoodsItem,
-        session: SessionIncome,
-        sessionId: String
-    ) {
-        var goods = GoodsFactory.create(
-            goodsItem.haveCount,
-            goodsItem.parentCellId,
-            goodsItem.catalogId,
-            isAvailable = true
-        )
-        var change = ChangeFactory.create(
-            payload = Gson().toJson(goods),
-            payloadBefore = Gson().toJson(goods),
-            entityId = goods.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertGoods
-        )
-        incomeRepo.insertGoodsAsync(goods, change)
-        // если больше то
-        // создать перемещение в More
-        var cellMore = incomeRepo.getCellByName("more")
-        var diffMove = MovementFactory.create(
-            cellFromId = cellMore.id,
-            cellToId = goods.cellId,
-            catalogId = goodsItem.catalogId,
-            goodsId = goods.id,
-            qty = (goodsItem.haveCount - goodsItem.allCount).toString(),
-            operationType = OperationType.MoreMovement,
-            entityId = goods.id
-        )
-
-        var moreChange = ChangeFactory.create(
-            entityId = diffMove.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertMovement,
-            payload = Gson().toJson(diffMove),
-            payloadBefore = Gson().toJson(diffMove),
-        )
-        incomeRepo.insertMovementAsync(diffMove, moreChange)
-
-        // увеличить количество товара в основном goods
-        // обновить статус goods
-
-
-        // создать перемещение
-        var incomeCell = incomeRepo.getCellByName("income")
-        var innerMovement = MovementFactory.create(
-            cellFromId = incomeCell.id,
-            cellToId = session.incomeCellId.toString(),
-            catalogId = goodsItem.catalogId,
-            goodsId = goods.id,
-            qty = goodsItem.haveCount.toString(),
-            operationType = OperationType.IncomeMovement,
-            entityId = sessionId
-        )
-
-        var movementChange = ChangeFactory.create(
-            entityId = innerMovement.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertMovement,
-            payload = Gson().toJson(innerMovement),
-            payloadBefore = Gson().toJson(innerMovement)
-
-        )
-        incomeRepo.insertMovementAsync(innerMovement, movementChange)
-        println("end prepareMoreItem")
-    }
-
-
-    private suspend fun prepareEqualItem(
-        incomeRepo: IncomeRepository,
-        goodsItem: IncomeItem.GoodsItem,
-        session: SessionIncome,
-        sessionId: String
-    ) {
-        var innerGoods = incomeRepo.getGoodsById(goodsItem.id)
-        var goodsChange = ChangeFactory.create(
-            entityId =  innerGoods!!.id,
-            supplierId =  session.supplierId,
-            payload = Gson().toJson(innerGoods.copy(isAvailable = true, amount = innerGoods.amount, cellId = goodsItem.parentCellId)),
-            payloadBefore = Gson().toJson(innerGoods),
-            operationType =  OperationType.UpdateGoods)
-        incomeRepo.updateGoodsAsync(innerGoods.copy(isAvailable = true, amount = innerGoods.amount, cellId = goodsItem.parentCellId), goodsChange)
-
-        var incomeCell = incomeRepo.getCellByName("income")
-        var toCellId = if (session.toCellId == null)  session.incomeCellId.toString() else session.toCellId.toString()
-        var innerMovement = MovementFactory.create(
-            cellFromId = incomeCell.id,
-            cellToId = toCellId,
-            catalogId = innerGoods.catalogId,
-            goodsId = innerGoods.id,
-            qty = innerGoods.amount.toString(),
-            operationType = OperationType.IncomeMovement,
-            entityId = sessionId
-        )
-
-        var movementChange = ChangeFactory.create(
-            entityId = innerMovement.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertMovement,
-            payload =  Gson().toJson(innerMovement),
-            payloadBefore = Gson().toJson(innerMovement)
-        )
-
-        incomeRepo.insertMovementAsync(innerMovement, movementChange)
-    }
-
-
-
+}
 
 
 suspend fun isTE(cell: String, incomeRepo: IncomeRepository): Boolean {

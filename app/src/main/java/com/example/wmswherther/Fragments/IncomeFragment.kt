@@ -89,23 +89,24 @@ class IncomeFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? {
         lifecycleScope.launch {
-        withContext(Dispatchers.IO){
+            withContext(Dispatchers.IO) {
 
                 //appendDummyData(MainDB.getDB(requireActivity()))
                 //appendMoveDummyData(MainDB.getDB(requireActivity()))
-               // appendPickerDummyData(MainDB.getDB(requireActivity()))
+                // appendPickerDummyData(MainDB.getDB(requireActivity()))
                 //appendUser(MainDB.getDB(requireActivity()))
-               //appendFunctionality(MainDB.getDB(requireActivity()))
+                //appendFunctionality(MainDB.getDB(requireActivity()))
             }
         }
         //viewModel.setCurrFragment(this)
         val localViewModel = ViewModelProvider(requireActivity()).get(IncomeMenuViewModel::class)
+        var incomeRepo = IncomeRepository(dao = MainDB.getDB(requireActivity()).getDao())
+
         _binding = FragmentIncomeBinding.inflate(inflater)
-        var adapter = IncomeMenuAdapter(listOf(), this, viewModel)
+        var adapter = IncomeMenuAdapter(listOf(), this, viewModel, incomeRepo)
         var recyclerView: RecyclerView = binding.rwIncomeMenu
         recyclerView.layoutManager = LinearLayoutManager(requireActivity())
         recyclerView.adapter = adapter
-        var incomeRepo = IncomeRepository(dao = MainDB.getDB(requireActivity()).getDao())
 
         localViewModel.tasksList.observe(requireActivity(), Observer { items ->
             adapter.updateMenuItems(items)
@@ -114,7 +115,7 @@ class IncomeFragment : Fragment() {
         lifecycleScope.launch {
             pullChanges(requireActivity())
             pushChanges(requireActivity())
-            var data : List<TaskMenuItem> = listOf()
+            var data: List<TaskMenuItem> = listOf()
             withContext(Dispatchers.IO) {
                 data = localViewModel.updateSupplierList(incomeRepo)
             }
@@ -122,7 +123,7 @@ class IncomeFragment : Fragment() {
                 localViewModel.setTaskCollection(data)
             }
         }
-        with(binding){
+        with(binding) {
             pullChanges(requireActivity())
             pushChanges(requireActivity())
             swipe.setOnRefreshListener {
@@ -167,12 +168,11 @@ class IncomeFragment : Fragment() {
         }
 
 
-        return  binding.root
+
+        return binding.root
+
     }
-
-
 }
-
 suspend fun appendDummyData(db: MainDB){
     val dao = db.getDao()
     val borkSupplier = SupplierFactory.create("Bork", 0)
