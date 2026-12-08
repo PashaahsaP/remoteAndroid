@@ -364,7 +364,7 @@ class IncomeSessionFragment : Fragment() {
         var result: MutableList<IncomeItem> = mutableListOf()
 
         result += innerIncomeItems.first()//группировка по catalogId чтобы в последующем сложить дубликаты
-        innerIncomeItems.removeFirst()
+        innerIncomeItems.removeAt(0)
         var goodsItems : List<IncomeItem.GoodsItem> = innerIncomeItems.filterIsInstance<IncomeItem.GoodsItem>()
         var newGoodsItems : List<IncomeItem.NewGoodsItem> = innerIncomeItems.filterIsInstance<IncomeItem.NewGoodsItem>()
         goodsItems
@@ -519,6 +519,8 @@ class IncomeSessionFragment : Fragment() {
                 pushChanges(requireActivity())
             }
             withContext(Dispatchers.Main) {
+                var state = (viewModel.uiState.value as UiState.IncomeSessionMenu)
+                viewModel.setActiveUi(state.prevState!!)
                 requireActivity().onBackPressedDispatcher.onBackPressed()
             }
         }

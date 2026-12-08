@@ -577,12 +577,13 @@ class IncomeSessionViewModel : ViewModel() {
         var goods = incomeRepo.getGoodsById(goodsId.id)
         // если больше то
         // создать перемещение в Less
+        var incomeCell = incomeRepo.getCellByName("income")
         var cellLess = incomeRepo.getCellByName("less")
         var diffMove = MovementFactory.create(
-            cellFromId = goods!!.cellId,
+            cellFromId = incomeCell!!.id,
             cellToId = cellLess.id,
             catalogId = goodsId.catalogId,
-            goodsId = goods.id,
+            goodsId = goods!!.id,
             qty = (goodsId.allCount - goodsId.haveCount).toString(),
             operationType = OperationType.LessMovement,
             entityId = goodsId.id
@@ -799,7 +800,7 @@ class IncomeSessionViewModel : ViewModel() {
         incomeRepo.updateGoodsAsync(innerGoods.copy(isAvailable = true, amount = innerGoods.amount, cellId = goodsItem.parentCellId), goodsChange)
 
         var incomeCell = incomeRepo.getCellByName("income")
-        var toCellId = if (session.toCellId == null)  incomeCell.id else session.toCellId.toString()
+        var toCellId = if (session.toCellId == null)  session.incomeCellId.toString() else session.toCellId.toString()
         var innerMovement = MovementFactory.create(
             cellFromId = incomeCell.id,
             cellToId = toCellId,

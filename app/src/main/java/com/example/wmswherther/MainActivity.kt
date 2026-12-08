@@ -52,6 +52,8 @@ import android.net.Uri
 import android.provider.Settings
 import android.os.PowerManager
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.lifecycle.Observer
+import com.example.wmsRemote.data.db.Dao
 
 data class SupplierItem(val id: Int, val text: String)
 
@@ -452,15 +454,33 @@ class MainActivity : AppCompatActivity() {
                     var dialog = AlertDialog.Builder(this@MainActivity)
                         .setView(view)
                         .create()
-
-                    btnYes.setOnClickListener {
-                        if(isBoxTE(et.text.toString())){
-                            viewModel.setActiveUi((viewModel.uiState.value as IncomeSessionMenu).copy(isTEModeActive = false))
-                            viewModel.setTE(et.text.toString())
-                        }else{
-                            Toast.makeText(this@MainActivity, "invalid te barcode", Toast.LENGTH_SHORT).show()
+                    val observer = Observer<String> { barcode ->
+                        if (dialog.isShowing) {
+                            et.setText(barcode)
                         }
-                        dialog.dismiss()
+                    }
+                    viewModel.Barcode.observe(this@MainActivity, observer)
+                    dialog.setOnDismissListener {
+                        viewModel.Barcode.removeObserver(observer)
+                    }
+                    btnYes.setOnClickListener {
+                        lifecycleScope.launch {
+                            if (isTE(et.text.toString(), db.getDao())) {
+                                viewModel.setActiveUi(
+                                    (viewModel.uiState.value as IncomeSessionMenu).copy(
+                                        isTEModeActive = false
+                                    )
+                                )
+                                viewModel.setTE(et.text.toString())
+                            } else {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "invalid te barcode",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            dialog.dismiss()
+                        }
                     }
 
                     btnCancel.setOnClickListener {
@@ -1178,8 +1198,8 @@ private fun pushChanges(requireActivity: FragmentActivity) {
         .enqueue(request)
 }
 
-suspend private fun isTE(cell: String, inventoryRepo: InventoryRepository): Boolean {
-    val cells = inventoryRepo.getCellTypes().filter { cellType -> cellType.type == "BoxTE" }
+suspend private fun isTE(cell: String, dao: Dao): Boolean {
+    val cells = dao.getCellTypes().filter { cellType -> cellType.type == "te" }
 
     return cells.any { cellType ->
         val mask = cellType.mask ?: return@any false
