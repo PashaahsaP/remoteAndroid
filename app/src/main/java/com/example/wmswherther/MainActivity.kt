@@ -120,9 +120,6 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-
-
-
         super.onCreate(savedInstanceState)
         val db = MainDB.getDB(this)
         _binding = ActivityMainBinding.inflate(layoutInflater)
@@ -665,10 +662,11 @@ class MainActivity : AppCompatActivity() {
                     is MoveMenu -> {}
                     is MoveSessionMenu -> {
                         val inflater = layoutInflater
-                        val popupView = inflater.inflate(R.layout.pop_up_income_menu, null)
+                        val popupView = inflater.inflate(R.layout.pop_up_move_menu, null)
                         var scanBtn = popupView.findViewById<Button>(R.id.btnScanningMode)
                         var selectBtn = popupView.findViewById<Button>(R.id.btnSelectAll)
                         var deselectBtn = popupView.findViewById<Button>(R.id.btnDeselectAll)
+                        var moveCellBtn = popupView.findViewById<Button>(R.id.btnMoveTE)
 
                         val popupWindow = PopupWindow(
                             popupView,
@@ -689,6 +687,10 @@ class MainActivity : AppCompatActivity() {
                         }
                         deselectBtn.setOnClickListener { view ->
                             viewModel.deselectMoveList()
+                            popupWindow.dismiss()
+                        }
+                        moveCellBtn.setOnClickListener { view ->
+                            viewModel.MoveTe()
                             popupWindow.dismiss()
                         }
 

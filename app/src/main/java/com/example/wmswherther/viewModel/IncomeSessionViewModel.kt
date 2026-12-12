@@ -238,7 +238,7 @@ class IncomeSessionViewModel : ViewModel() {
 
         prepareIncomeItem(incomeRepo, session!!, sessionId)
         updateSession(session, incomeRepo)
-        deleteSession(session, incomeRepo)
+        //deleteSession(session, incomeRepo)
     }
     suspend fun finishSessionPartially(incomeRepo: IncomeRepository, sessionId: String): Boolean {
         val session = incomeRepo.getIncomeSessionById(sessionId) ?: return false
@@ -350,7 +350,7 @@ class IncomeSessionViewModel : ViewModel() {
 
         // 5. Закрываем и удаляем старую сессию (как при обычном завершении)
         updateSession(session, incomeRepo)
-        deleteSession(session, incomeRepo)
+        //deleteSession(session, incomeRepo)
         return true
     }
     private suspend fun preparePartiallyLessItem(
@@ -514,8 +514,9 @@ class IncomeSessionViewModel : ViewModel() {
                 incomeRepo.insertCellAsync(cell, change)
             }else{
                 var parentCell = incomeRepo.getCellByName(incomeItem.parentCellName)
+                var newCell = CellFactory.create(cell.typeCellId, parentCell.id, cell.name)
                 var change = ChangeFactory.create(
-                    payload = Gson().toJson(cell),
+                    payload = Gson().toJson(newCell),
                     payloadBefore = Gson().toJson(cell.copy(parentCellId = parentCell.id)),
                     entityId = cell.id,
                     supplierId = session.supplierId,
@@ -530,7 +531,7 @@ class IncomeSessionViewModel : ViewModel() {
         session: SessionIncome,
         incomeRepo: IncomeRepository
     ) {
-        var newSession = session.copy(status = StatusType.Finished.ordinal, finishedAt = System.currentTimeMillis())
+        var newSession = session.copy(status = StatusType.Finished.ordinal, finishedAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis())
         var sessionChange = ChangeFactory.create(
             entityId = session.id,
             supplierId = session.supplierId,

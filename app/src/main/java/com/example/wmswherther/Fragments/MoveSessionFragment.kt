@@ -8,11 +8,16 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -23,16 +28,22 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.example.wmsRemote.Adapters.MoveSessionAdapter
+import com.example.wmsRemote.R
 import com.example.wmsRemote.data.db.MainDB
+import com.example.wmsRemote.data.enums.OperationType
 import com.example.wmsRemote.databinding.FragmentMoveSessionBinding
 import com.example.wmsRemote.viewModel.MoveSessionViewModel
 import com.example.wmswherther.Classes.UiState
+import com.example.wmswherther.Classes.UiState.IncomeSessionMenu
 import com.example.wmswherther.data.db.Entityes.CellType
 import com.example.wmswherther.data.db.Repositories.IncomeRepository
 import com.example.wmswherther.data.db.Repositories.MoveRepository
 import com.example.wmswherther.data.db.Repositories.MoveeRepository
 import com.example.wmswherther.data.db.SyncWorker
+import com.example.wmswherther.data.factory.CellFactory
+import com.example.wmswherther.data.factory.ChangeFactory
 import com.example.wmswherther.viewModel.MainViewModel
+import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,8 +78,8 @@ class MoveSessionFragment: Fragment() {
         val localViewModel = ViewModelProvider(requireActivity()).get(MoveSessionViewModel::class)
         _binding = FragmentMoveSessionBinding.inflate(inflater)
         var listTypes : List<CellType> = listOf()
-        var moveRepo: MoveeRepository = ServiceLocator.moveRepository
-            ?: MoveeRepository(MainDB.getDB(requireActivity()).getDao())
+        val dao = MainDB.getDB(requireActivity()).getDao()
+        var moveRepo: MoveeRepository = ServiceLocator.moveRepository ?: MoveeRepository(dao)
 
         var recyclerView: RecyclerView = binding.rwContainer
         var adapter = MoveSessionAdapter(listOf(), requireActivity(), localViewModel, recyclerView)
@@ -94,7 +105,7 @@ class MoveSessionFragment: Fragment() {
         viewModel.Barcode.observe(viewLifecycleOwner, { barcode ->
             //TODO сделать чтобы была сортировка по те, количеству и прочему перед добавлением
             //TODO  Если нажал ТЕ надо сделать чтобы можно было отменить добавление товара в те.
-            if(barcode != "" && viewModel.uiState.value is UiState.MoveSessionMenu) {
+            if(barcode != "" && viewModel.uiState.value is UiState.MoveSessionMenu && viewModel.IsMovingTe.value == false) {
                 if (isCell(barcode, listTypes)) {
                     if (localViewModel.isMoving.value != null && localViewModel.isMoving.value!! && !barcode.contains("IN")) { //режим перемещения активирован, надо переместить товар
                         localViewModel.moveItems(barcode, moveRepo, viewModel)//TODO сделать перемещение те
@@ -156,6 +167,107 @@ class MoveSessionFragment: Fragment() {
         localViewModel.myData.observe(requireActivity(), {data ->
             adapter.updateData(data, localViewModel.getSelectedItem())
         })
+        viewModel.IsMovingTe.observe(viewLifecycleOwner , { IsMoving ->
+            if (!IsMoving) return@observe
+            if (IsMoving == true && (localViewModel.cell.value != "" && localViewModel.cell.value != null)) {
+                val view = LayoutInflater.from(requireContext())
+                    .inflate(R.layout.dialog_with_et, null)
+
+                val et = view.findViewById<EditText>(R.id.etDialog)
+                val btnYes = view.findViewById<Button>(R.id.btnYes)
+                val btnCancel = view.findViewById<Button>(R.id.btnCancel)
+
+                val dialog = AlertDialog.Builder(requireContext())
+                    .setView(view)
+                    .create()
+
+                val barcodeObserver = Observer<String> { barcode ->
+                    if (dialog.isShowing) {
+                        et.setText(barcode)
+                    }
+                }
+
+                btnYes.setOnClickListener {
+                    // Используем viewLifecycleOwner.lifecycleScope
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val cellName = localViewModel.cell.value ?: ""
+                        val destinationName = et.text.toString()
+                        val cellTypes = moveRepo.getCellTypes()
+
+                        if (isTE(cellName, moveRepo) && isCell(destinationName, cellTypes)) {
+                            val teCell = moveRepo.getCellByName(cellName)
+                            var destinationCell = moveRepo.getCellByName(destinationName)
+
+                            // Если ячейка назначения не найдена в БД, создаём её
+                            if (destinationCell == null) {
+                                // Находим подходящий тип ячейки по маске, чтобы получить typeCellId
+                                val matchedType = cellTypes.firstOrNull { cellType ->
+                                    val mask = cellType.mask ?: return@firstOrNull false
+                                    mask.length == destinationName.length &&
+                                            mask.indices.all { i ->
+                                                when (mask[i]) {
+                                                    '#' -> destinationName[i].isDigit()
+                                                    '*' -> destinationName[i].isLetter()
+                                                    else -> mask[i] == destinationName[i]
+                                                }
+                                            }
+                                }
+
+                                if (matchedType != null) {
+                                    val newCell = CellFactory.create(
+                                        typeCellId = matchedType.id,
+                                        parentCellId = null,
+                                        name = destinationName
+                                    )
+                                    // Укажите актуальный OperationType для создания ячейки (например, InsertCell или CreateCell)
+                                    val insertChange = ChangeFactory.create(
+                                        "",
+                                        Gson().toJson(newCell),
+                                        newCell.id,
+                                        0,
+                                        OperationType.InsertCell
+                                    )
+                                    destinationCell = dao.insertCellSync(newCell, insertChange)
+                                }
+                            }
+
+                            // Обновляем ТЕ, привязывая к существующей или только что созданной ячейке
+                            if (teCell != null && destinationCell != null) {
+                                val updatedTe = teCell.copy(parentCellId = destinationCell.id)
+                                val changeCell = ChangeFactory.create(
+                                    Gson().toJson(teCell),
+                                    Gson().toJson(updatedTe),
+                                    updatedTe.id,
+                                    1,
+                                    OperationType.UpdateCell
+                                )
+                                dao.updateCellAsync(updatedTe, changeCell)
+                            } else {
+                                Toast.makeText(requireContext(), "Cell not found or failed to create", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            Toast.makeText(requireContext(), "smt wrong", Toast.LENGTH_SHORT).show()
+                        }
+                        dialog.dismiss()
+                    }
+                }
+
+                btnCancel.setOnClickListener {
+                    dialog.dismiss()
+                }
+
+                dialog.setOnDismissListener {
+                    viewModel.Barcode.removeObserver(barcodeObserver)
+                    viewModel.UnMoveTe()
+                }
+                dialog.show()
+                viewModel.Barcode.observe(viewLifecycleOwner, barcodeObserver)
+
+
+            }else{
+                viewModel.UnMoveTe()
+            }
+        })
 
         with(binding){
             //TODO make that cell displayed in top, move btn collapsed, cancel btn appear, changing flag moving
@@ -194,7 +306,21 @@ class MoveSessionFragment: Fragment() {
         }
     }
 
+    private suspend fun isTE(cell: String, moveRepo: MoveeRepository): Boolean {
+        val cells = moveRepo.getCellTypes().filter { cellType -> cellType.type == "te" }
 
+        return cells.any { cellType ->
+            val mask = cellType.mask ?: return@any false
+
+            mask.length == cell.length &&
+                    mask.indices.all { i ->
+                        when (mask[i]) {
+                            '#' -> cell[i].isDigit()
+                            else -> mask[i] == cell[i]
+                        }
+                    }
+        }
+    }
 }
 private fun pushChanges(requireActivity: FragmentActivity) {
     val constraints = Constraints.Builder()

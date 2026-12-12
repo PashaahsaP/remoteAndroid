@@ -17,6 +17,7 @@ import com.example.wmswherther.data.db.Entityes.Movement
 import com.example.wmswherther.data.db.Entityes.SessionIncome
 import com.example.wmswherther.data.db.Entityes.SessionInventory
 import com.example.wmswherther.data.db.Entityes.SessionPicker
+import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -124,20 +125,7 @@ class Request {
         }
     }
     suspend fun updateIncomeSession(ip:String, incomeSession: SessionIncome, client: OkHttpClient) : String {
-        val json = JSONObject()
-            .put("id", incomeSession.id)
-            .put("supplierId", incomeSession.supplierId)
-            .put("incomeCellId", incomeSession.incomeCellId)
-            .put("toCellId", incomeSession.toCellId)
-            .put("status", incomeSession.status)
-            .put("createdAt", incomeSession.createdAt)
-            .put("startedAt", incomeSession.startedAt)
-            .put("finishedAt", incomeSession.finishedAt)
-            .put("updatedAt", incomeSession.updatedAt)
-            .put("deletedAt", incomeSession.deletedAt)
-            .put("isDeleted", incomeSession.isDeleted)
-            .put("other", incomeSession.other)
-            .toString()
+        val json = GsonBuilder().serializeNulls().create().toJson(incomeSession)
         val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
         val request = Request.Builder()
             .url("http://$ip:3000/incomeSession/update")

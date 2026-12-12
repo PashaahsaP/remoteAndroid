@@ -136,7 +136,7 @@ class SyncWorker(
         private const val NOTIFICATION_ID = 4004
     }
     suspend fun pushing(dao: Dao, repository: SyncRepository) {
-        val operations = dao.getAllChanges().filter { inner -> inner.status != StatusType.Finished.ordinal }
+        val operations = dao.getAllChanges().filter { inner -> inner.status != StatusType.Finished.ordinal }.sortedBy { it.createdAt }
 
         for (operation in operations) {
 

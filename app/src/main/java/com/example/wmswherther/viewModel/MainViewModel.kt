@@ -12,6 +12,7 @@ class MainViewModel : ViewModel() {
     val uiState: LiveData<UiState> = _uiState
 
     private val _isFinishIncomeSession = MutableLiveData<Boolean>(false)
+    private val _isMovingTe = MutableLiveData<Boolean>(false)
     private val _isPartFinishIncomeSession = MutableLiveData<Boolean>(false)
     private val _isActiveSession = MutableLiveData<Boolean>(true)
     private val _mainActivityBinding = MutableLiveData<ActivityMainBinding>()
@@ -31,6 +32,7 @@ class MainViewModel : ViewModel() {
     private  val _exitFromSession = MutableLiveData<Boolean>(false)
    // private val _moveSupplierId = MutableLiveData<String>(null)
 
+    val IsMovingTe: LiveData<Boolean> get() = _isMovingTe
     val IsFinishIncomeSession: LiveData<Boolean> get() = _isFinishIncomeSession
     val IsPartFinishIncomeSession: LiveData<Boolean> get() = _isPartFinishIncomeSession
     val WidthScanningField: LiveData<Int> get() = _widhtScanningField
@@ -50,6 +52,13 @@ class MainViewModel : ViewModel() {
     val ExitFromSession: LiveData<Boolean> get() = _exitFromSession
 
   //  val MoveSupplierId: LiveData<String> get() = _moveSupplierId
+      fun MoveTe(){
+          _isMovingTe.value = true
+      }
+    fun UnMoveTe(){
+        _isMovingTe.value = false
+
+    }
     fun switchIncomeSessionActivity(){
         println("switch status incomeSession")
       _isFinishIncomeSession.value = !_isFinishIncomeSession.value!!
