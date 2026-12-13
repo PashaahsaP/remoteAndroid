@@ -334,14 +334,15 @@ class AssemblySessionViewModel : ViewModel() {
                 var lastElement = pickerList[pickerList.lastIndex]
                 lastElement.isSelected = true
                 pickerList[pickerList.lastIndex] = lastElement
-
+            val reversedPickerList = pickerList.reversed()
+            val rootCellName = reversedPickerList.firstOrNull()?.name ?: cell.name
                 AssemblyItem(
                     sessionId = sessionId,
                     catalogId = goodsItem.catalogId,
                     assemblyItemId = item.id,
                     goodsId = item.goodsId,
                     amount = goodsItem.amount,
-                    cell = cell.name,
+                    cell = rootCellName,
                     name = catalog.name,
                     status = StatusType.Created.ordinal,
                     pickerList = pickerList.reversed()

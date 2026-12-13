@@ -322,6 +322,22 @@ class PickerSessionFragment: Fragment() {
                 }
             }
         })
+        viewModel.ConfirmAssemblyStep.observe(viewLifecycleOwner) { shouldConfirm ->
+            if (shouldConfirm) {
+                val currentStatus = localViewModel.menuStatus.value
+                if (currentStatus == AssemblySessionMenuType.ScanningMode.ordinal) {
+                    val activeStep = localViewModel.activeElement.value?.pickerList?.firstOrNull { it.isSelected }
+                    val validBarcode = activeStep?.data?.firstOrNull()
+
+                    if (!validBarcode.isNullOrEmpty()) {
+                        viewModel.setBarcode(validBarcode)
+                        viewModel.setBarcode("") // сбрасываем, как это делается после сканирования в MainActivity
+                    } else {
+                        Toast.makeText(requireContext(), "Нет штрихкода для подтверждения", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
         with(binding){
             swipe.setOnRefreshListener {
                 pullChanges(requireActivity())

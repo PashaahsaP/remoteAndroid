@@ -814,7 +814,7 @@ class MainActivity : AppCompatActivity() {
                         val popupView = inflater.inflate(R.layout.pop_up_assembly_session_menu, null)
                         var scanBtn = popupView.findViewById<Button>(R.id.btnScanningMode)
                         var finishBtn = popupView.findViewById<Button>(R.id.btnFinish)
-
+                        val confirmStepBtn = popupView.findViewById<Button>(R.id.btnConfirmStep)
                         val popupWindow = PopupWindow(
                             popupView,
                             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -826,6 +826,10 @@ class MainActivity : AppCompatActivity() {
                                 isBarcodeFieldActive = !state.isBarcodeFieldActive,
                                 isBarcodeScanActive = !state.isBarcodeScanActive
                             ))
+                            popupWindow.dismiss()
+                        }
+                        confirmStepBtn.setOnClickListener {
+                            viewModel.triggerConfirmAssemblyStep()
                             popupWindow.dismiss()
                         }
                         finishBtn.setOnClickListener { view ->

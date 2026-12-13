@@ -10,7 +10,7 @@ import com.example.wmswherther.Classes.UiState
 class MainViewModel : ViewModel() {
     private val _uiState = MutableLiveData<UiState>(UiState.MainMenu())
     val uiState: LiveData<UiState> = _uiState
-
+    private val _confirmAssemblyStep = MutableLiveData<Boolean>(false)
     private val _isFinishIncomeSession = MutableLiveData<Boolean>(false)
     private val _isMovingTe = MutableLiveData<Boolean>(false)
     private val _isPartFinishIncomeSession = MutableLiveData<Boolean>(false)
@@ -52,6 +52,12 @@ class MainViewModel : ViewModel() {
     val ExitFromSession: LiveData<Boolean> get() = _exitFromSession
 
   //  val MoveSupplierId: LiveData<String> get() = _moveSupplierId
+    val ConfirmAssemblyStep: LiveData<Boolean> get() = _confirmAssemblyStep
+
+    fun triggerConfirmAssemblyStep() {
+        _confirmAssemblyStep.value = true
+        _confirmAssemblyStep.value = false
+    }
       fun MoveTe(){
           _isMovingTe.value = true
       }
