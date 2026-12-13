@@ -254,11 +254,18 @@ class PickerSessionFragment: Fragment() {
             }
         })
         localViewModel.activeElement.observe(viewLifecycleOwner, { element->
-            lifecycleScope.launch {
-                withContext(Dispatchers.Main){
-                    mainAdapter.updateData(element.pickerList)
-                    updateActiveElement(element)
-                    binding.etCount.setText(element.amount.toString())
+            localViewModel.activeElement.observe(viewLifecycleOwner) { element ->
+                mainAdapter.updateData(element.pickerList)
+                updateActiveElement(element)
+                binding.etCount.setText(element.amount.toString())
+
+                // Находим индекс текущего активного шага и скроллим к нему
+                val selectedIndex = element.pickerList.indexOfFirst { it.isSelected }
+                if (selectedIndex != -1) {
+                    binding.rwListMain.smoothScrollToPosition(selectedIndex)
+                } else if (element.pickerList.isNotEmpty()) {
+                    // Если всё отсканировано (режим ввода количества), скроллим к последнему элементу (товару)
+                    binding.rwListMain.smoothScrollToPosition(element.pickerList.lastIndex)
                 }
             }
         })
