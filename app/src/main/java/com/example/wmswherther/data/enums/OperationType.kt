@@ -16,6 +16,7 @@ enum class OperationType {
     DeleteIncomeSession,
     UpdateGoods,
     UpdatePickerSession,
+    UpdatePickerItem,
     UpdateIncomeSession,
     UpdateInventorySession,
 

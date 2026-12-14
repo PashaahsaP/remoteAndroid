@@ -118,79 +118,7 @@ class PickerSessionFragment: Fragment() {
 
         viewModel.IsFinishedAssemblySession.observe(viewLifecycleOwner, { status ->
             if(status){
-                if(localViewModel._items.value!!.size == 0) {
-                    val view = LayoutInflater.from(requireActivity())
-                        .inflate(R.layout.dialog_with_et, null)
-
-                    val et = view.findViewById<EditText>(R.id.etDialog)
-                    val btnYes = view.findViewById<Button>(R.id.btnYes)
-                    val btnCancel = view.findViewById<Button>(R.id.btnCancel)
-
-                    var dialog = AlertDialog.Builder(requireActivity())
-                        .setView(view)
-                        .create()
-
-                    btnYes.setOnClickListener {
-                        val text = et.text.toString()
-                        localViewModel.finishSession(assemblyRepo, text, sessionId, viewModel)
-                        pushChanges(requireActivity())
-                    }
-                    btnCancel.setOnClickListener {
-                        dialog.dismiss()
-                    }
-                    dialog.show()
-
-                }else{
-                    val view = LayoutInflater.from(requireActivity())
-                        .inflate(R.layout.dialog_with_et, null)
-
-                    val et = view.findViewById<EditText>(R.id.etDialog)
-                    val btnYes = view.findViewById<Button>(R.id.btnYes)
-                    val btnCancel = view.findViewById<Button>(R.id.btnCancel)
-
-                    var dialog = AlertDialog.Builder(requireActivity())
-                        .setView(view)
-                        .create()
-
-                    btnYes.setOnClickListener {
-                        val text = et.text.toString()
-                        localViewModel.finishSession(
-                            assemblyRepo,
-                            text,
-                            sessionId,
-                            viewModel
-                        )
-                        pushChanges(requireActivity())
-                    }
-                    btnCancel.setOnClickListener {
-                        dialog.dismiss()
-                    }
-
-
-
-                    val notificationView = LayoutInflater.from(requireActivity())
-                        .inflate(R.layout.dialog, null)
-
-                    val tv = notificationView.findViewById<TextView>(R.id.etDialog)
-                    val btnYess = notificationView.findViewById<Button>(R.id.btnYes)
-                    val btnCancell = notificationView.findViewById<Button>(R.id.btnNo)
-
-                    var notificationDialog = AlertDialog.Builder(requireActivity())
-                        .setView(notificationView)
-                        .create()
-
-                    tv.setText("Есть еще не собранный товар. Уверены что хотите завершить сборку")
-                    btnYess.setOnClickListener {
-                        dialog.show()
-                        notificationDialog.dismiss()
-                    }
-                    btnCancell.setOnClickListener {
-                        notificationDialog.dismiss()
-                    }
-
-                    notificationDialog.show()
-
-                }
+                showFinishDialog(assemblyRepo, sessionId)
             }
         })
         localViewModel.items.observe(viewLifecycleOwner, { items ->
@@ -227,26 +155,7 @@ class PickerSessionFragment: Fragment() {
                         binding.rwListMain.visibility = View.GONE
                         binding.etCount.visibility = View.GONE
 
-                        val view = LayoutInflater.from(requireActivity())
-                            .inflate(R.layout.dialog_with_et, null)
-
-                        val et = view.findViewById<EditText>(R.id.etDialog)
-                        val btnYes = view.findViewById<Button>(R.id.btnYes)
-                        val btnCancel = view.findViewById<Button>(R.id.btnCancel)
-
-                        var dialog = AlertDialog.Builder(requireActivity())
-                            .setView(view)
-                            .create()
-
-                        btnYes.setOnClickListener {
-                            val text = et.text.toString()
-                            localViewModel.finishSession(assemblyRepo, text, sessionId, viewModel)
-                            pushChanges(requireActivity())
-                        }
-                        btnCancel.setOnClickListener {
-                            dialog.dismiss()
-                        }
-                        dialog.show()
+                        showFinishDialog(assemblyRepo, sessionId)
 
 
                     }
@@ -285,8 +194,15 @@ class PickerSessionFragment: Fragment() {
                                 if(currElement.isSelected && currElement.data.any{item -> item == barcode}){
                                     //обновить время начала сборки элемента
                                     if(counter == 0){
-                                        var pickerItem = assemblyRepo.getPickerItemById(localViewModel.activeElement.value!!.assemblyItemId)
-                                        assemblyRepo.updatePickerItem(pickerItem.copy(startedAt = System.currentTimeMillis(), status = StatusType.Work.ordinal))
+                                        val pickerItem = assemblyRepo.getPickerItemById(localViewModel.activeElement.value!!.assemblyItemId)
+                                        val updatedItem = pickerItem.copy(
+                                            startedAt = System.currentTimeMillis(),
+                                            status = StatusType.Work.ordinal
+                                        )
+                                        localViewModel.updatePickerItemWithSync(assemblyRepo, sessionId, updatedItem, pickerItem)
+                                        withContext(Dispatchers.Main) {
+                                            pushChanges(requireActivity()) // Отправляем статус "В работе" на сервер
+                                        }
                                     }
                                     // Если это последний элемент то надо переключить режим на ввод количества
                                     // Обновить адаптер текущего элемента
@@ -357,7 +273,8 @@ class PickerSessionFragment: Fragment() {
                 if (isDoneAction || isEnterKey) {
                     handleCountConfirm(
                         text,
-                        assemblyRepo
+                        assemblyRepo,
+                        sessionId
                     ) // вынесите сюда вашу логику подтверждения количества
                     return@setOnEditorActionListener true
                 }
@@ -369,30 +286,21 @@ class PickerSessionFragment: Fragment() {
 
     private fun handleCountConfirm(
         text: String,
-        assemblyRepo: AssemblyRepository
+        assemblyRepo: AssemblyRepository,
+        sessionId: String
     ) {
         if (text != "") {
             if (localViewModel.activeElement.value!!.amount == text.toInt()) {
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
-                        var curItem =
-                            assemblyRepo.getPickerItemById(localViewModel.activeElement.value!!.assemblyItemId)
-                        assemblyRepo.updatePickerItem(
-                            curItem.copy(
-                                finishedAt = System.currentTimeMillis(),
-                                status = StatusType.Finished.ordinal
-                            )
+                        val curItem = assemblyRepo.getPickerItemById(localViewModel.activeElement.value!!.assemblyItemId)
+                        val updatedItem = curItem.copy(
+                            finishedAt = System.currentTimeMillis(),
+                            status = StatusType.Finished.ordinal
                         )
-
-                        // Если равно
-                        //
+                        localViewModel.updatePickerItemWithSync(assemblyRepo, sessionId, updatedItem, curItem)
                     }
-                    // Добавить запись в бд
-                    // создать запись goods и movement
-                    //если равно
-
-                    //если больше. Создать элемент в more, переместить его в ячейку с товаром, и потом уже выполнить операцию соединения
-                    //если меньше.
+                    pushChanges(requireActivity())
 
 
                     // Иначе надо сменить элемент
@@ -520,6 +428,68 @@ class PickerSessionFragment: Fragment() {
             tvGoodsName.text = newItem.name
             etCount.setText(newItem.amount.toString())
         }*/
+    }
+
+    private fun showFinishDialog(assemblyRepo: AssemblyRepository, sessionId: String) {
+        lifecycleScope.launch {
+            val (prefilledCell, availableCells) = localViewModel.getOutDialogData(assemblyRepo, sessionId)
+
+            val dialogView = LayoutInflater.from(requireActivity())
+                .inflate(R.layout.dialog_with_et, null)
+
+            val et = dialogView.findViewById<EditText>(R.id.etDialog)
+            val btnYes = dialogView.findViewById<Button>(R.id.btnYes)
+            val btnCancel = dialogView.findViewById<Button>(R.id.btnCancel)
+
+            // Если в сессии уже была указана ячейка — подставляем её
+            if (!prefilledCell.isNullOrEmpty()) {
+                et.setText(prefilledCell)
+                et.setSelection(prefilledCell.length)
+            }
+
+            // Если в layout заменить EditText на AutoCompleteTextView (или добавить Spinner/кнопку выбора):
+            if (et is android.widget.AutoCompleteTextView) {
+                val adapter = android.widget.ArrayAdapter(
+                    requireContext(),
+                    android.R.layout.simple_dropdown_item_1line,
+                    availableCells
+                )
+                et.setAdapter(adapter)
+                et.threshold = 0 // Показывать список сразу при клике
+                et.setOnClickListener { et.showDropDown() }
+            } else if (availableCells.isNotEmpty()) {
+                // Если менять XML сейчас неудобно — показываем список по клику на само поле
+                et.setOnClickListener {
+                    AlertDialog.Builder(requireContext())
+                        .setTitle("Выберите ячейку отгрузки")
+                        .setItems(availableCells.toTypedArray()) { _, which ->
+                            et.setText(availableCells[which])
+                        }
+                        .show()
+                }
+            }
+
+            val dialog = AlertDialog.Builder(requireActivity())
+                .setView(dialogView)
+                .create()
+
+            btnYes.setOnClickListener {
+                val text = et.text.toString().trim()
+                lifecycleScope.launch {
+                    if (localViewModel.isOutCellType(assemblyRepo, text)) {
+                        localViewModel.finishSession(assemblyRepo, text, sessionId, viewModel)
+                        pushChanges(requireActivity())
+                        dialog.dismiss()
+                    } else {
+                        Toast.makeText(requireContext(), "Неверный формат ячейки (ожидается OUT**)", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            btnCancel.setOnClickListener {
+                dialog.dismiss()
+            }
+            dialog.show()
+        }
     }
 }
 private fun pushChanges(requireActivity: FragmentActivity) {

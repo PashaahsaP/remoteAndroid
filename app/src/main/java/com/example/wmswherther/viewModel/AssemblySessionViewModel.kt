@@ -75,7 +75,7 @@ class AssemblySessionViewModel : ViewModel() {
                     var outCell = getOutCell(assemblyRepo, outGate, session)
                     var items = assemblyRepo.getPickerItems().filter { it.sessionId == session.id }
                     moveItemsToOutGate(items, assemblyRepo, outCell, session)
-                    changeSessionStatus(session, StatusType.Finished, assemblyRepo)
+                    changeSessionStatus(session, StatusType.Finished, assemblyRepo, outCell)
                 }
                 }
             withContext(Dispatchers.Main){
@@ -299,7 +299,7 @@ class AssemblySessionViewModel : ViewModel() {
         }
     }
 
-    private suspend fun changeSessionStatus(session: SessionPicker, status: StatusType, assemblyRepo: AssemblyRepository) {
+    private suspend fun changeSessionStatus(session: SessionPicker, status: StatusType, assemblyRepo: AssemblyRepository, outCell: Cell) {
         var sessionChange = ChangeFactory.create(
             entityId = session.id,
             supplierId = session.supplierId,
@@ -308,7 +308,7 @@ class AssemblySessionViewModel : ViewModel() {
             payloadBefore = Gson().toJson(session),
         )
         assemblyRepo.updatePickerSessionSync(
-            session.copy(status = status.ordinal),
+            session.copy(status = status.ordinal, outCellId = outCell.id),
             sessionChange
         )
     }
@@ -369,7 +369,7 @@ class AssemblySessionViewModel : ViewModel() {
         return assemblyRepo.getCellById(outCell.id)
     }
     suspend fun isOutCellType(assemblyRepo: AssemblyRepository, outGate: String): Boolean {
-        val types = assemblyRepo.getCellTypes().filter { cellType -> cellType.type == "Outcome" }
+        val types = assemblyRepo.getCellTypes().filter { cellType -> cellType.type == "outcome" }
         return types.any {
             cellType -> val mask = cellType.mask ?: return@any false
             mask.length == outGate.length &&
@@ -391,8 +391,51 @@ class AssemblySessionViewModel : ViewModel() {
         }
         return result
     }
+    suspend fun updatePickerItemWithSync(
+        assemblyRepo: AssemblyRepository,
+        sessionId: String,
+        updatedItem: PickerItem,
+        beforeItem: PickerItem
+    ) {
+        val session = assemblyRepo.getPickerSessionById(sessionId)
+        val change = ChangeFactory.create(
+            entityId = updatedItem.id,
+            supplierId = session.supplierId,
+            operationType = OperationType.UpdatePickerItem, // Используйте вашу константу из OperationType
+            payload = Gson().toJson(updatedItem),
+            payloadBefore = Gson().toJson(beforeItem)
+        )
+        // Вызовите метод репозитория, который сохраняет и сущность, и Change в одной транзакции
+        assemblyRepo.updatePickerItemAsync(updatedItem, change)
     }
+    suspend fun getOutDialogData(
+        assemblyRepo: AssemblyRepository,
+        sessionId: String
+    ): Pair<String?, List<String>> = withContext(Dispatchers.IO) {
+        val session = assemblyRepo.getPickerSessionById(sessionId)
 
+        // 1. Получаем предзаполненную ячейку, если в сессии уже есть outCellId
+        val prefilledCellName = if (!session.outCellId.isNullOrEmpty()) {
+            try {
+                assemblyRepo.getCellById(session.outCellId).name
+            } catch (e: Exception) {
+                null
+            }
+        } else null
+
+        // 2. Получаем все существующие ячейки с типом Outcome (формат OUT**)
+        val outcomeTypeIds = assemblyRepo.getCellTypes()
+            .filter { it.type == "Outcome" }
+            .map { it.id }
+            .toSet()
+
+        val existingOutCells = assemblyRepo.getAllCells() // Убедитесь, что в репозитории есть метод получения всех ячеек (или getCellsByName(""))
+            .filter { it.typeCellId in outcomeTypeIds }
+            .map { it.name }
+
+        return@withContext Pair(prefilledCellName, existingOutCells)
+    }
+    }
 suspend fun isPickerCell(cell: String, assemblyRepo: AssemblyRepository): Boolean {
     val cells = assemblyRepo.getCellTypes().filter { cellType -> cellType.type == "picker" }
 

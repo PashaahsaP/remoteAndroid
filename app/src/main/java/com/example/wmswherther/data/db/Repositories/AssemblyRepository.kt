@@ -12,6 +12,9 @@ import com.example.wmswherther.data.db.Entityes.PickerItem
 import com.example.wmswherther.data.db.Entityes.SessionPicker
 
 class AssemblyRepository (private val dao : Dao){
+    suspend fun getAllCells() : List<Cell>{
+        return dao.getAllCells()
+    }
     suspend fun getPickerItemBySessionId(sessionId: String) : List<PickerItem>{
         return dao.getPickerItemsBySessionId(sessionId)
     }
@@ -29,6 +32,9 @@ class AssemblyRepository (private val dao : Dao){
     }
     suspend fun updatePickerItem(item: PickerItem){
         dao.updatePickerItem(item)
+    }
+    suspend fun updatePickerItemAsync(item: PickerItem, change: Change){
+        dao.updatePickerItemSync(item, change)
     }
     suspend fun getPickerItems() : List<PickerItem>{
         return dao.getPickerItems()
