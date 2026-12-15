@@ -379,16 +379,31 @@ class AssemblySessionViewModel : ViewModel() {
                         else -> mask[i] == outGate[i] }
                     }
         } }
-    private suspend fun getPickerCell(assemblyRepo: AssemblyRepository, cell: Cell): List<com.example.wmswherther.Classes.PickerItem> {
-        var result :List<com.example.wmswherther.Classes.PickerItem> = listOf()
-        if(isPickerCell(cell.name,assemblyRepo)){
-            result += com.example.wmswherther.Classes.PickerItem(cell.name, listOf(cell.name), false)
-        }else{
-            result += com.example.wmswherther.Classes.PickerItem(cell.name, listOf(cell.name), false)
-            var innerCell = assemblyRepo.getCellById(cell.parentCellId.toString())
-            result += getPickerCell(assemblyRepo,innerCell)
+    private suspend fun getPickerCell(
+        assemblyRepo: AssemblyRepository,
+        startCell: Cell?
+    ): List<com.example.wmswherther.Classes.PickerItem> {
+        val result = mutableListOf<com.example.wmswherther.Classes.PickerItem>()
+        val visitedIds = mutableSetOf<String>() // Защита от бесконечного цикла
+        var currentCell: Cell? = startCell
 
+        while (currentCell != null && visitedIds.add(currentCell.id)) {
+            result += com.example.wmswherther.Classes.PickerItem(
+                name = currentCell.name,
+                data = listOf(currentCell.name),
+                isSelected = false
+            )
+
+            // Останавливаемся, если дошли до picker-ячейки или у текущей ячейки нет родителя
+            val parentId = currentCell.parentCellId
+            if (isPickerCell(currentCell.name, assemblyRepo) || parentId.isNullOrBlank()) {
+                break
+            }
+
+            // Получаем родителя (getCellById может вернуть null, если запись удалена из БД)
+            currentCell = assemblyRepo.getCellById(parentId)
         }
+
         return result
     }
     suspend fun updatePickerItemWithSync(
