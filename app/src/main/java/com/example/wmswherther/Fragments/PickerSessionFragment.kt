@@ -162,82 +162,73 @@ class PickerSessionFragment: Fragment() {
                 }
             }
         })
-        localViewModel.activeElement.observe(viewLifecycleOwner, { element->
-            localViewModel.activeElement.observe(viewLifecycleOwner) { element ->
-                mainAdapter.updateData(element.pickerList)
-                updateActiveElement(element)
-                binding.etCount.setText(element.amount.toString())
+        localViewModel.activeElement.observe(viewLifecycleOwner) { element ->
+            if (element == null) return@observe
+            mainAdapter.updateData(element.pickerList)
+            updateActiveElement(element)
+            binding.etCount.setText(element.amount.toString())
 
-                // Находим индекс текущего активного шага и скроллим к нему
-                val selectedIndex = element.pickerList.indexOfFirst { it.isSelected }
-                if (selectedIndex != -1) {
-                    binding.rwListMain.smoothScrollToPosition(selectedIndex)
-                } else if (element.pickerList.isNotEmpty()) {
-                    // Если всё отсканировано (режим ввода количества), скроллим к последнему элементу (товару)
-                    binding.rwListMain.smoothScrollToPosition(element.pickerList.lastIndex)
-                }
+            val selectedIndex = element.pickerList.indexOfFirst { it.isSelected }
+            if (selectedIndex != -1) {
+                binding.rwListMain.smoothScrollToPosition(selectedIndex)
+            } else if (element.pickerList.isNotEmpty()) {
+                binding.rwListMain.smoothScrollToPosition(element.pickerList.lastIndex)
             }
-        })
+        }
         localViewModel.loadCollection(assemblyRepo,sessionId)
-        viewModel.Barcode.observe(viewLifecycleOwner, { barcode ->
-            if(barcode != "" && viewModel.uiState.value is UiState.AssemblySessionMenu) {
+        viewModel.Barcode.observe(viewLifecycleOwner) { barcode ->
+            if (!barcode.isNullOrEmpty() && viewModel.uiState.value is UiState.AssemblySessionMenu) {
+                val currentActiveElement = localViewModel.activeElement.value ?: return@observe
+                val activeElementList = currentActiveElement.pickerList
+
                 lifecycleScope.launch {
-                    var isCountMode : Boolean = false
-                    var activeElementList = localViewModel.activeElement.value!!.pickerList
+                    var isCountMode = false
                     withContext(Dispatchers.IO) {
-                        var curOperation = localViewModel.menuStatus.value
-                        if(curOperation == AssemblySessionMenuType.ScanningMode.ordinal){
-                            // Найти активный элемент в списке
-                            for (counter in 0 .. activeElementList.count() - 1){
-                                // Получение текущего элемента
-                                var currElement = activeElementList[counter]
-                                if(currElement.isSelected && currElement.data.any{item -> item == barcode}){
-                                    //обновить время начала сборки элемента
-                                    if(counter == 0){
-                                        val pickerItem = assemblyRepo.getPickerItemById(localViewModel.activeElement.value!!.assemblyItemId)
+                        val curOperation = localViewModel.menuStatus.value
+                        if (curOperation == AssemblySessionMenuType.ScanningMode.ordinal) {
+                            for (counter in 0 until activeElementList.count()) {
+                                val currElement = activeElementList[counter]
+                                if (currElement.isSelected && currElement.data.any { item -> item == barcode }) {
+                                    if (counter == 0) {
+                                        val pickerItem = assemblyRepo.getPickerItemById(currentActiveElement.assemblyItemId)
                                         val updatedItem = pickerItem.copy(
                                             startedAt = System.currentTimeMillis(),
                                             status = StatusType.Work.ordinal
                                         )
                                         localViewModel.updatePickerItemWithSync(assemblyRepo, sessionId, updatedItem, pickerItem)
                                         withContext(Dispatchers.Main) {
-                                            pushChanges(requireActivity()) // Отправляем статус "В работе" на сервер
+                                            pushChanges(requireActivity())
                                         }
                                     }
-                                    // Если это последний элемент то надо переключить режим на ввод количества
-                                    // Обновить адаптер текущего элемента
-                                    if(counter + 1  == activeElementList.size){
+                                    if (counter + 1 == activeElementList.size) {
                                         isCountMode = true
-                                        activeElementList.map { item -> item.isSelected = false }
-
-                                    }
-                                    // Иначе сделать следующий элемент в списке выбранным
-                                    // Обновить адаптер текущего элемента
-                                    else{
+                                        activeElementList.forEach { item -> item.isSelected = false }
+                                    } else {
                                         activeElementList[counter].isSelected = false
                                         activeElementList[counter + 1].isSelected = true
                                         break
                                     }
-
                                 }
                             }
                         }
                     }
-                    withContext(Dispatchers.Main){
-                        if(isCountMode){
+                    withContext(Dispatchers.Main) {
+                        if (isCountMode) {
                             localViewModel._menuStatus.value = AssemblySessionMenuType.CountMode.ordinal
-                        }else{
+                        } else {
                             viewModel.switchScanningMode()
                             viewModel.switchScanningMode()
                         }
-                        var t = localViewModel._activeElement.value
-                        t!!.pickerList = activeElementList
-                        localViewModel._activeElement.value = t
-
+                        localViewModel._activeElement.value?.let { t ->
+                            t.pickerList = activeElementList
+                            localViewModel._activeElement.value = t
+                        }
+                        // Сбрасываем штрихкод, чтобы он не сработал повторно при пересоздании View
+                        viewModel.setBarcode("")
                     }
                 }
             }
-        })
+        }
         viewModel.ConfirmAssemblyStep.observe(viewLifecycleOwner) { shouldConfirm ->
             if (shouldConfirm) {
                 val currentStatus = localViewModel.menuStatus.value
@@ -256,9 +247,8 @@ class PickerSessionFragment: Fragment() {
         }
         with(binding){
             swipe.setOnRefreshListener {
-                pullChanges(requireActivity())
+                startFullSync(requireContext())
                 swipe.isRefreshing = false
-
             }
             etCount.setOnEditorActionListener { v, actionId, event ->
                 val text = binding.etCount.text.toString()
@@ -339,18 +329,23 @@ class PickerSessionFragment: Fragment() {
 
                 tv.setText("Количество товара не соответствует заявленому. Продолжить?")
                 btnYess.setOnClickListener {
+                    val finishedElement = localViewModel.activeElement.value
+                    if (finishedElement != null) {
+                        localViewModel.appendResultItem(
+                            finishedElement.copy(amount = text.toInt())
+                        )
+                    }
 
-                    localViewModel.appendResultItem(
-                        localViewModel._items.value!!.last().copy(amount = text.toInt())
-                    )
-                    localViewModel._items.value = localViewModel._items.value!!.drop(1)
-                    // Обновить текущий элемент
-                    var coll: AssemblyItem = localViewModel._items.value!!.first()
-                    localViewModel._activeElement.value = coll
-                    // Сменить фокус
-                    localViewModel._menuStatus.value = AssemblySessionMenuType.ScanningMode.ordinal
+                    val remainingItems = localViewModel._items.value.orEmpty().drop(1)
+                    localViewModel._items.value = remainingItems
+
+                    if (remainingItems.isNotEmpty()) {
+                        localViewModel._activeElement.value = remainingItems.first()
+                        localViewModel._menuStatus.value = AssemblySessionMenuType.ScanningMode.ordinal
+                    } else {
+                        localViewModel._menuStatus.value = AssemblySessionMenuType.OutMode.ordinal
+                    }
                     notificationDialog.dismiss()
-
                 }
                 btnCancell.setOnClickListener {
                     binding.etCount.requestFocus()
