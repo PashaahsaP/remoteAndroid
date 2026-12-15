@@ -463,5 +463,11 @@ interface Dao {
     suspend fun getPickerItemsBySessionId(sessionId: String): List<PickerItem>
     @Update
     suspend fun updatePickerItem(item: PickerItem)
+    @Transaction
+    suspend fun updatePickerItemSync(item: PickerItem, change: Change) : Pair<Unit, Unit> {
+        val from = updatePickerItem(item)
+        var to = insertPickerItemChanges(change)
+        return from to to
+    }
     // </editor-fold>
 }
