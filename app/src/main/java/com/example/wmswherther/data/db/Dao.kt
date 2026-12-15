@@ -364,6 +364,8 @@ interface Dao {
     @Insert
     suspend fun updateIncomeSessionChanges(change: Change)
     @Insert
+    suspend fun updateIncomeItemChanges(change: Change)
+    @Insert
     suspend fun updateCellChanges(change: Change)
     @Insert
     suspend fun deleteGoodsChanges(change: Change)
@@ -464,7 +466,7 @@ interface Dao {
     @Update
     suspend fun updatePickerItem(item: PickerItem)
     @Transaction
-    suspend fun updatePickerItemSync(item: PickerItem, change: Change) : Pair<Unit, Unit> {
+    suspend fun updatePickerItemSync(item: PickerItem, change: Change) : Pair<Unit, Unit>{
         val from = updatePickerItem(item)
         var to = insertPickerItemChanges(change)
         return from to to
