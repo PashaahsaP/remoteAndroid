@@ -69,7 +69,8 @@ object IncomeItemFactory {
         goods: IncomeItem,
         parentCellName: String,
         haveCount: Int,
-        allCount: Int
+        allCount: Int,
+        other: String?
     ) : IncomeItem{
         var item: IncomeItem = IncomeItem.GoodsItem(
             goodsName = "",
@@ -109,6 +110,7 @@ object IncomeItemFactory {
             item.teCount = 0
             item.parentCellId = parentCellName
             item.parentCellName = parentCellName
+            item.other = goods.other
         }
 
         return item
@@ -132,6 +134,8 @@ object IncomeItemFactory {
         item.teCount = goods.teCount
         item.parentCellId = goods.parentCellId
         item.parentCellName = goods.parentCellName
+        item.other = goods.other
+
         return item
     }
     fun createVisibleGoods(
@@ -141,7 +145,8 @@ object IncomeItemFactory {
         parentCellId: String,
         parentCellName: String,
         supplierId: Int,
-        allCount: Int
+        allCount: Int,
+        other: String?
 
     ) : IncomeItem.GoodsItem{
         var item =  IncomeItem.GoodsItem(
@@ -159,6 +164,8 @@ object IncomeItemFactory {
         item.teCount = 0
         item.parentCellId = parentCellId
         item.parentCellName = parentCellName
+        item.other = other.toString()
+
         return item
     }
     fun createGroupingGoods(
@@ -171,7 +178,8 @@ object IncomeItemFactory {
             goodsName = goods.goodsName,
             id = goods.id,
             catalogId = goods.catalogId,
-            supplierId = goods.supplierId
+            supplierId = goods.supplierId,
+
         )
         item.haveCount = haveCount
         item.allCount = allCount
@@ -182,6 +190,7 @@ object IncomeItemFactory {
         item.isExpandable = goods.isExpandable
         item.isShown = goods.isShown
         item.isSelected = goods.isSelected
+        item.other = goods.other
 
         return item
     }
@@ -194,7 +203,7 @@ object IncomeItemFactory {
         var item =  IncomeItem.NewGoodsItem(
             goodsName = goods.goodsName,
             catalogId = goods.catalogId,
-            supplierId = goods.supplierId
+            supplierId = goods.supplierId,
         )
         item.haveCount = haveCount
         item.allCount = allCount
@@ -205,6 +214,7 @@ object IncomeItemFactory {
         item.isExpandable = goods.isExpandable
         item.isShown = goods.isShown
         item.isSelected = goods.isSelected
+        item.other = goods.other
 
         return item
     }
@@ -215,7 +225,8 @@ object IncomeItemFactory {
         parentCellId: String,
         parentCellName: String,
         supplierId: Int,
-        allCount: Int
+        allCount: Int,
+        other: String?
 
     ) : IncomeItem.GoodsItem{
         var item =  IncomeItem.GoodsItem(
@@ -233,6 +244,7 @@ object IncomeItemFactory {
         item.parentCellId = parentCellId
         item.parentCellName = parentCellName
         item.teCount = 0
+        item.other = other.toString()
 
         return item
     }

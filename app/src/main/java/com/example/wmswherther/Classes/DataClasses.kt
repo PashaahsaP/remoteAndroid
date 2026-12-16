@@ -18,6 +18,7 @@ sealed class IncomeItem {
     var teCount: Int = 0
     var parentCellId: String = ""
     var parentCellName: String = ""
+    open var other: String = ""
 
     data class UnknowItem(
         val unknowName: String

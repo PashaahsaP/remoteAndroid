@@ -368,7 +368,7 @@ class IncomeSessionFragment : Fragment() {
         var goodsItems : List<IncomeItem.GoodsItem> = innerIncomeItems.filterIsInstance<IncomeItem.GoodsItem>()
         var newGoodsItems : List<IncomeItem.NewGoodsItem> = innerIncomeItems.filterIsInstance<IncomeItem.NewGoodsItem>()
         goodsItems
-            .groupBy { it.catalogId }
+            .groupBy { Pair(it.catalogId, it.other) }
             .map { (id, group) ->
                 IncomeItemFactory.createGroupingGoods(
                     goods = group.first(),
@@ -418,7 +418,8 @@ class IncomeSessionFragment : Fragment() {
                         goods = item,
                         parentCellName = TE,
                         haveCount = item.teCount,
-                        allCount = item.teCount
+                        allCount = item.teCount,
+                        other = item.other
                     )
                     innerIncomeItems.add(newItem)
                     item.allCount = item.allCount - item.teCount
@@ -434,7 +435,8 @@ class IncomeSessionFragment : Fragment() {
                             goods = item,
                             parentCellName = TE,
                             haveCount = item.teCount,
-                            allCount = item.teCount
+                            allCount = item.teCount,
+                            other = item.other
                         )
                         innerIncomeItems.add(newItem)
                         item.allCount = item.allCount - item.teCount
@@ -455,7 +457,8 @@ class IncomeSessionFragment : Fragment() {
                             goods = item,
                             parentCellName = TE,
                             haveCount = item.teCount,
-                            allCount = item.allCount
+                            allCount = item.allCount,
+                            other = item.other
                         )
 
                         innerIncomeItems.add(newItem)

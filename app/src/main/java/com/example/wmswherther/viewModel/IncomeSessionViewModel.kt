@@ -215,7 +215,8 @@ class IncomeSessionViewModel : ViewModel() {
                     parentCellId = item.second.id,
                     parentCellName = item.second.name,
                     supplierId = catalog.supplierId,
-                    allCount = item.first!!.amount
+                    allCount = item.first!!.amount,
+                    other = item.first!!.other
                 )
             }else{
                 result += IncomeItemFactory.createVisibleGoods(
@@ -225,7 +226,8 @@ class IncomeSessionViewModel : ViewModel() {
                     parentCellId = cell.id,
                     parentCellName = cell.name,
                     supplierId = catalog!!.supplierId,
-                    allCount = item.first!!.amount
+                    allCount = item.first!!.amount,
+                    other = item.first!!.other
                 )
             }
         }
@@ -383,7 +385,8 @@ class IncomeSessionViewModel : ViewModel() {
                 catalogId = goodsItem.catalogId,
                 targetCellId = goodsItem.parentCellId,
                 acceptedAmount = goodsItem.haveCount,
-                sourceGoods = goods
+                sourceGoods = goods,
+                goods.other
             )
 
             val incomeCell = incomeRepo.getCellByName("income")
@@ -414,7 +417,7 @@ class IncomeSessionViewModel : ViewModel() {
                 cellId = if (isUnacceptedTe) originalCellId else (session.incomeCellId ?: originalCellId),
                 catalogId = goodsItem.catalogId,
                 isAvailable = false
-            )
+            ).copy(other = goods.other)
             val newGoodsChange = ChangeFactory.create(
                 payload = Gson().toJson(newGoods),
                 payloadBefore = Gson().toJson(newGoods),
@@ -658,7 +661,8 @@ private suspend fun prepareMoreItem(
         catalogId = goodsItem.catalogId,
         targetCellId = goodsItem.parentCellId,
         acceptedAmount = goodsItem.haveCount,
-        sourceGoods = goods
+        sourceGoods = goods,
+        goods.other
     )
 
     val diffMove = MovementFactory.create(
@@ -711,7 +715,8 @@ private suspend fun prepareMoreNewItem(
         catalogId = goodsItem.catalogId,
         targetCellId = goodsItem.parentCellId,
         acceptedAmount = goodsItem.haveCount,
-        sourceGoods = null // Нового товара еще нет в БД
+        sourceGoods = null,
+        sourceOther = goodsItem.other// Нового товара еще нет в БД
     )
 
     val cellMore = incomeRepo.getCellByName("more")
@@ -768,7 +773,8 @@ private suspend fun prepareEqualItem(
         catalogId = innerGoods.catalogId,
         targetCellId = goodsItem.parentCellId,
         acceptedAmount = innerGoods.amount,
-        sourceGoods = innerGoods
+        sourceGoods = innerGoods,
+        sourceOther = innerGoods.other
     )
 
     val incomeCell = incomeRepo.getCellByName("income")
@@ -791,7 +797,11 @@ private suspend fun prepareEqualItem(
     )
     incomeRepo.insertMovementAsync(innerMovement, movementChange)
 }
-
+private fun isSameOther(other1: String?, other2: String?): Boolean {
+    val norm1 = other1?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    val norm2 = other2?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    return norm1 == norm2
+}
 
 private suspend fun mergeOrActivateGoodsInCell(
     incomeRepo: IncomeRepository,
@@ -799,7 +809,8 @@ private suspend fun mergeOrActivateGoodsInCell(
     catalogId: String,
     targetCellId: String,
     acceptedAmount: Int,
-    sourceGoods: Goods? // null, если это NewGoodsItem
+    sourceGoods: Goods?,
+    sourceOther: String? // null, если это NewGoodsItem
 ): String {
     // Получаем все товары в целевой ячейке (проверьте название метода в IncomeRepository)
     val goodsInTargetCell = incomeRepo.getGoodsByCellId(targetCellId)
@@ -808,7 +819,8 @@ private suspend fun mergeOrActivateGoodsInCell(
     val existingGoods = goodsInTargetCell.firstOrNull {
         it.catalogId == catalogId &&
                 it.isAvailable &&
-                it.id != sourceGoods?.id
+                it.id != sourceGoods?.id &&
+                isSameOther(it.other, sourceOther) // <-- ПРОВЕРЯЕМ СОВПАДЕНИЕ other
     }
 
     return if (existingGoods != null) {
@@ -847,7 +859,8 @@ private suspend fun mergeOrActivateGoodsInCell(
                 amount = acceptedAmount,
                 isAvailable = true,
                 cellId = targetCellId,
-                updatedAt = System.currentTimeMillis()
+                updatedAt = System.currentTimeMillis(),
+                other = sourceOther ?: sourceGoods.other
             )
             val updateChange = ChangeFactory.create(
                 entityId = sourceGoods.id,
@@ -864,7 +877,7 @@ private suspend fun mergeOrActivateGoodsInCell(
                 cellId = targetCellId,
                 catalogId = catalogId,
                 isAvailable = true
-            )
+            ).copy(other = sourceOther)
             val insertChange = ChangeFactory.create(
                 entityId = newGoods.id,
                 supplierId = session.supplierId,

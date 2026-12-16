@@ -179,7 +179,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getSupplierById(sup.id)
                         if (item != null)
@@ -202,7 +202,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         //scope.launch {
                         var item = dao.getCatalogById(catalog.id)
@@ -225,7 +225,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getCellTypeById(type.id)
                         if (item != null)
@@ -247,7 +247,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getCellById(cell.id)
                         if (item != null)
@@ -267,7 +267,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getCredentialById(crd.id)
                         if (item != null)
@@ -289,7 +289,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getUserById(user.id)
                         if (item != null)
@@ -312,7 +312,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
 
                         var item = dao.getGoodsById(goods.id)
@@ -335,7 +335,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
 
                         var item = dao.getBarcodeById(bar.id)
@@ -357,7 +357,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
 
                         var item = dao.getBatcheById(batch.id)
@@ -380,7 +380,7 @@ class SyncWorker(
                             catalogId = obj.getString("catalogId"),
                             goodsId = obj.getString("goodsId"),
                             name = obj.optString("name"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                         )
                         var item = dao.getTrueSingById(trueSing.id)
                         if (item != null)
@@ -406,7 +406,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getIncomeSessionById(session.id)
                         if (item != null)
@@ -426,7 +426,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             sessionId = obj.getString("sessionId"),
                             goodsId = obj.getString("goodsId"),
                         )
@@ -447,7 +447,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             supplierId = obj.optInt("supplierId"),
                             name = obj.getString("name"),
                         )
@@ -468,7 +468,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             supplierId = obj.optInt("supplierId"),
                             name = obj.optString("name"),
                             baseAmount = obj.optInt("baseAmount"),
@@ -528,7 +528,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other")
+                            other = obj.optNullableString("other")
                         )
                         var item = dao.getInventorySessionById(session.id)
                         if (item != null)
@@ -548,7 +548,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             inventorySessionId = obj.getString("inventorySessionId"),
                             catalogId = obj.getString("catalogId"),
                             barcode = obj.getString("barcode"),
@@ -578,7 +578,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                         )
                         var item = dao.getPickerSessionById(session.id)
                         if (item != null)
@@ -598,7 +598,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             sessionId = obj.getString("sessionId"),
                             goodsId = obj.getString("goodsId"),
                             cellId = obj.optString("cellId"),
@@ -628,7 +628,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             pickerSessionId = obj.optString("pickerSessionId")
                         )
                         var item = dao.getOutcomeSessionById(session.id)
@@ -649,7 +649,7 @@ class SyncWorker(
                             updatedAt = obj.getLong("updatedAt"),
                             deletedAt = obj.optLong("deletedAt"),
                             isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optString("other"),
+                            other = obj.optNullableString("other"),
                             sessionId = obj.getString("sessionId"),
                             goodsId = obj.getString("goodsId"),
                             cellId = obj.optString("cellId"),
@@ -701,4 +701,9 @@ inline fun <T> JSONArray.toEntity(mapper: (JSONObject) -> T): List<T> {
     return (0 until length()).map { index ->
         mapper(getJSONObject(index))
     }
+}
+fun JSONObject.optNullableString(key: String): String? {
+    if (!has(key) || isNull(key)) return null
+    val value = get(key)
+    return value.toString().takeIf { it.isNotBlank() && it != "null" }
 }
