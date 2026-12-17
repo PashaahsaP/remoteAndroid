@@ -128,14 +128,9 @@ class SyncRepository (
 
                 request.updateCell(ip, cell, client)
             }
-            OperationType.UpdateGoods.ordinal ->{
-                val goods = Gson().fromJson(
-                    operation.payload,
-                    Goods::class.java
-                )
-
-                request.updateGoods(ip, goods, client)
-            }
+           OperationType.UpdateGoods.ordinal -> {
+               request.updateGoods(ip, operation.payload, client)
+           }
             OperationType.UpdateIncomeSession.ordinal ->{
                 val sessionIncome = Gson().fromJson(
                     operation.payload,

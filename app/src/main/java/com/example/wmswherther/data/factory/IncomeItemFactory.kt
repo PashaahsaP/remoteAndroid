@@ -164,7 +164,7 @@ object IncomeItemFactory {
         item.teCount = 0
         item.parentCellId = parentCellId
         item.parentCellName = parentCellName
-        item.other = other.toString()
+        item.other = other ?: ""
 
         return item
     }
@@ -244,7 +244,7 @@ object IncomeItemFactory {
         item.parentCellId = parentCellId
         item.parentCellName = parentCellName
         item.teCount = 0
-        item.other = other.toString()
+        item.other = other ?: ""
 
         return item
     }

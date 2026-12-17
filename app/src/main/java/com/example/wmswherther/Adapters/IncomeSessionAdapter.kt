@@ -344,7 +344,7 @@ class IncomeSessionAdapter(
                         var newGoodsItems : List<IncomeItem.NewGoodsItem> = newCollection.filterIsInstance<IncomeItem.NewGoodsItem>()
                         var result: MutableList<IncomeItem> = mutableListOf()
                         goodsItems
-                            .groupBy { it.catalogId }
+                            .groupBy { Pair(it.catalogId, it.other) }
                             .map { (id, group) ->
                                 IncomeItemFactory.createGroupingGoods(
                                     goods = group.first(),
@@ -356,7 +356,7 @@ class IncomeSessionAdapter(
                             }.forEach { item -> result += item }
 
                         newGoodsItems
-                            .groupBy { it.catalogId }
+                            .groupBy { Pair(it.catalogId, it.other) }
                             .map { (id, group) ->
                                 IncomeItemFactory.createGroupingNewGoods(
                                     goods = group.first(),

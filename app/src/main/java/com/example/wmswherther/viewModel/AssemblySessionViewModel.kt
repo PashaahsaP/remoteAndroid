@@ -91,16 +91,22 @@ class AssemblySessionViewModel : ViewModel() {
         outCell: Cell,
         session: SessionPicker
     ) {
+        val results = _resultCollection.value.orEmpty()
+
         for (item in items) {
-            if (!_resultCollection.value!!.any { it.goodsId == item.goodsId }) {
-                prepareNotExistingItem(item, assemblyRepo, session)
-            }
-            if (_resultCollection.value!!.any { it.goodsId == item.goodsId && it.amount == assemblyRepo.getGoodsById(item.goodsId).amount }) {
-                prepareOkItem(assemblyRepo, outCell, session)
-            }
-            if (_resultCollection.value!!.any { it.goodsId == item.goodsId && it.amount != assemblyRepo.getGoodsById(item.goodsId).amount }) {
-                prepareDiffCountItem(item, _resultCollection.value!!.first { it.goodsId == item.goodsId }, assemblyRepo, outCell, session
-                )
+            val resultItem = results.firstOrNull { it.goodsId == item.goodsId }
+            val dbGoods = assemblyRepo.getGoodsById(item.goodsId) ?: continue
+
+            when {
+                resultItem == null -> {
+                    prepareNotExistingItem(item, assemblyRepo, session)
+                }
+                resultItem.amount == dbGoods.amount -> {
+                    prepareOkItem(resultItem, assemblyRepo, outCell, session)
+                }
+                else -> {
+                    prepareDiffCountItem(item, resultItem, assemblyRepo, outCell, session)
+                }
             }
         }
     }
@@ -112,63 +118,17 @@ class AssemblySessionViewModel : ViewModel() {
         outCell: Cell,
         session: SessionPicker
     ) {
-        var cellFrom = assemblyRepo.getCellById(dbItem.cellId.toString())
-        var cellLess = assemblyRepo.getCellByName("less")
-        var cellMore = assemblyRepo.getCellByName("more")
-        var goods = assemblyRepo.getGoodsById(dbItem.goodsId)
-        if(resultItem.amount < goods.amount){
-            // in less
-            var movement = MovementFactory.create(
+        val cellFrom = assemblyRepo.getCellById(dbItem.cellId.toString())
+        val cellLess = assemblyRepo.getCellByName("less")
+        val cellMore = assemblyRepo.getCellByName("more")
+        val goods = assemblyRepo.getGoodsById(dbItem.goodsId) ?: return
+        val catalogId = assemblyRepo.getCatalogById(goods.catalogId).id
+
+        if (resultItem.amount < goods.amount) {
+            val movement = MovementFactory.create(
                 cellFromId = cellFrom.id,
                 cellToId = outCell.id,
-                catalogId = assemblyRepo.getCatalogById(goods.catalogId).id,
-                goodsId = goods.id,
-                qty = resultItem.amount.toString(),
-                operationType = OperationType.AssemblyMovement,
-                entityId = session.id
-            )
-            val change = ChangeFactory.create(
-                entityId = movement.id,
-                supplierId = session.supplierId,
-                operationType = OperationType.InsertMovement,
-                payload = Gson().toJson(movement),
-                payloadBefore = Gson().toJson(movement),
-            )
-            assemblyRepo.insertMovementSync(movement, change)
-
-            var goodsChange = ChangeFactory.create(
-                entityId = goods.id,
-                supplierId = session.supplierId,
-                operationType = OperationType.UpdateGoods,
-                payload = Gson().toJson(goods.copy(cellId = outCell.id, amount = resultItem.amount)),
-                payloadBefore = Gson().toJson(goods),
-            )
-            assemblyRepo.updateGoodsAsync(goods.copy(cellId = outCell.id, amount = resultItem.amount), goodsChange)
-
-            var lessMovement = MovementFactory.create(
-                cellFromId = cellFrom.id,
-                cellToId = cellLess.id,
-                catalogId = assemblyRepo.getCatalogById(goods.catalogId).id,
-                goodsId = goods.id,
-                qty = (goods.amount -  resultItem.amount).toString(),
-                operationType = OperationType.AssemblyMovement,
-                entityId = session.id
-            )
-            val lessChange = ChangeFactory.create(
-                entityId = movement.id,
-                supplierId = session.supplierId,
-                operationType = OperationType.InsertMovement,
-                payload = Gson().toJson(lessMovement),
-                payloadBefore = Gson().toJson(lessMovement)
-            )
-            assemblyRepo.insertMovementSync(lessMovement, lessChange)
-
-        }
-        if(resultItem.amount > goods.amount){
-            var movement = MovementFactory.create(
-                cellFromId = cellFrom.id,
-                cellToId = outCell.id,
-                catalogId = assemblyRepo.getCatalogById(goods.catalogId).id,
+                catalogId = catalogId,
                 goodsId = goods.id,
                 qty = resultItem.amount.toString(),
                 operationType = OperationType.AssemblyMovement,
@@ -183,26 +143,27 @@ class AssemblySessionViewModel : ViewModel() {
             )
             assemblyRepo.insertMovementSync(movement, change)
 
-            var goodsChange = ChangeFactory.create(
+            val updatedGoods = goods.copy(cellId = outCell.id, amount = resultItem.amount)
+            val goodsChange = ChangeFactory.create(
                 entityId = goods.id,
                 supplierId = session.supplierId,
                 operationType = OperationType.UpdateGoods,
-                payload = Gson().toJson(goods.copy(cellId = outCell.id, amount = resultItem.amount)),
+                payload = Gson().toJson(updatedGoods),
                 payloadBefore = Gson().toJson(goods)
             )
-            assemblyRepo.updateGoodsAsync(goods.copy(cellId = outCell.id, amount = resultItem.amount), goodsChange)
+            assemblyRepo.updateGoodsAsync(updatedGoods, goodsChange)
 
-            var moreMovement = MovementFactory.create(
-                cellFromId = cellMore.id,
-                cellToId = outCell.id,
-                catalogId = assemblyRepo.getCatalogById(goods.catalogId).id,
+            val moreMovement = MovementFactory.create(
+                cellFromId = cellFrom.id,
+                cellToId = cellMore.id,
+                catalogId = catalogId,
                 goodsId = goods.id,
-                qty = (resultItem.amount - goods.amount ).toString(),
+                qty = (resultItem.amount - goods.amount).toString(),
                 operationType = OperationType.AssemblyMovement,
                 entityId = session.id
             )
             val moreChange = ChangeFactory.create(
-                entityId = movement.id,
+                entityId = moreMovement.id,
                 supplierId = session.supplierId,
                 operationType = OperationType.InsertMovement,
                 payload = Gson().toJson(moreMovement),
@@ -210,26 +171,6 @@ class AssemblySessionViewModel : ViewModel() {
             )
             assemblyRepo.insertMovementSync(moreMovement, moreChange)
         }
-        var movement = MovementFactory.create(
-            cellFromId = cellFrom.id,
-            cellToId = outCell.id,
-            catalogId = assemblyRepo.getCatalogById(goods.catalogId).id,
-            goodsId = goods.id,
-            qty = goods.amount.toString(),
-            operationType = OperationType.AssemblyMovement,
-            entityId = session.id
-        )
-        val change = ChangeFactory.create(
-            entityId = movement.id,
-            supplierId = session.supplierId,
-            operationType = OperationType.InsertMovement,
-            payload = Gson().toJson(movement),
-            payloadBefore = Gson().toJson(movement)
-        )
-
-        assemblyRepo.insertMovementSync(movement, change)
-        assemblyRepo.deleteGoods(goods)
-        //Переместить goods
     }
 
     suspend fun prepareNotExistingItem(
@@ -261,42 +202,40 @@ class AssemblySessionViewModel : ViewModel() {
         //Переместить goods
     }
     suspend fun prepareOkItem(
+        item: AssemblyItem,
         assemblyRepo: AssemblyRepository,
         outCell: Cell,
-        session: SessionPicker){
-        _resultCollection.value?.forEach { item ->
-            //Надо создать перемещения для goods
-            var cellFrom = assemblyRepo.getCellByName(item.cell)
-            var movement = MovementFactory.create(
-                cellFromId = cellFrom.id,
-                cellToId = outCell.id,
-                catalogId = item.catalogId,
-                goodsId = item.goodsId,
-                qty = item.amount.toString(),
-                operationType = OperationType.AssemblyMovement,
-                entityId = session.id
-            )
-            val change = ChangeFactory.create(
-                entityId = movement.id,
-                supplierId = session.supplierId,
-                operationType = OperationType.InsertMovement,
-                payload = Gson().toJson(movement),
-                payloadBefore = Gson().toJson(movement)
-            )
+        session: SessionPicker
+    ) {
+        val cellFrom = assemblyRepo.getCellByName(item.cell)
+        val movement = MovementFactory.create(
+            cellFromId = cellFrom.id,
+            cellToId = outCell.id,
+            catalogId = item.catalogId,
+            goodsId = item.goodsId,
+            qty = item.amount.toString(),
+            operationType = OperationType.AssemblyMovement,
+            entityId = session.id
+        )
+        val change = ChangeFactory.create(
+            entityId = movement.id,
+            supplierId = session.supplierId,
+            operationType = OperationType.InsertMovement,
+            payload = Gson().toJson(movement),
+            payloadBefore = Gson().toJson(movement)
+        )
+        assemblyRepo.insertMovementSync(movement, change)
 
-            assemblyRepo.insertMovementSync(movement, change)
-            //Переместить goods
-            var goods = assemblyRepo.getGoodsById(item.goodsId)
-            var goodsChange = ChangeFactory.create(
-                entityId = goods.id,
-                supplierId = session.supplierId,
-                operationType = OperationType.UpdateGoods,
-                payload = Gson().toJson(goods.copy(cellId = outCell.id)),
-                payloadBefore = Gson().toJson(goods)
-            )
-            assemblyRepo.updateGoodsAsync(goods.copy(cellId = outCell.id), goodsChange)
-
-        }
+        val goods = assemblyRepo.getGoodsById(item.goodsId) ?: return
+        val updatedGoods = goods.copy(cellId = outCell.id)
+        val goodsChange = ChangeFactory.create(
+            entityId = goods.id,
+            supplierId = session.supplierId,
+            operationType = OperationType.UpdateGoods,
+            payload = Gson().toJson(updatedGoods),
+            payloadBefore = Gson().toJson(goods)
+        )
+        assemblyRepo.updateGoodsAsync(updatedGoods, goodsChange)
     }
 
     private suspend fun changeSessionStatus(session: SessionPicker, status: StatusType, assemblyRepo: AssemblyRepository, outCell: Cell) {

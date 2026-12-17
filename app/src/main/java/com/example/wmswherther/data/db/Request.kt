@@ -97,20 +97,8 @@ class Request {
             }
         }
     }
-    suspend fun updateGoods(ip:String, goods: Goods, client: OkHttpClient) : String {
-        val json = JSONObject()
-            .put("id", goods.id)
-            .put("amount", goods.amount)
-            .put("cellId", goods.cellId)
-            .put("catalogId", goods.catalogId)
-            .put("createdAt", goods.createdAt)
-            .put("isAvailable", goods.isAvailable)
-            .put("updatedAt", goods.updatedAt)
-            .put("deletedAt", goods.deletedAt)
-            .put("isDeleted", goods.isDeleted)
-            .put("other", goods.other)
-            .toString()
-        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+    suspend fun updateGoods(ip: String, payload: String, client: OkHttpClient): String {
+        val requestBody = payload.toRequestBody("application/json".toMediaTypeOrNull())
         val request = Request.Builder()
             .url("http://$ip:3000/goods/update")
             .put(requestBody)
@@ -119,8 +107,7 @@ class Request {
         return withContext(Dispatchers.IO) {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
-                val body = response.body?.string().orEmpty()
-                body
+                response.body?.string().orEmpty()
             }
         }
     }

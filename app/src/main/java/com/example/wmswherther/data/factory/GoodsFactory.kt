@@ -8,7 +8,8 @@ object GoodsFactory {
         amount: Int,
         cellId: String,
         catalogId: String,
-        isAvailable: Boolean
+        isAvailable: Boolean,
+        other: String? = null
     ): Goods{
         return Goods(
             id = UUID.randomUUID().toString(),
@@ -17,7 +18,7 @@ object GoodsFactory {
             catalogId = catalogId,
             createdAt = System.currentTimeMillis(),
             isAvailable = isAvailable,
-            other = null,
+            other = other,
             updatedAt = System.currentTimeMillis(),
             deletedAt = null,
             isDeleted = false

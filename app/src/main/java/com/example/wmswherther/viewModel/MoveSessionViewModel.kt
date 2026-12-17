@@ -160,12 +160,14 @@ class MoveSessionViewModel : ViewModel() {
                 } ?: return@launch
 
                 withContext(Dispatchers.IO) {
+                    var isIncremented = false
                     myData.value?.forEach { item ->
-                        if (item.catalogId == catalog.id && item.haveCount < item.allCount) {
+                        if (!isIncremented && item.catalogId == catalog.id && item.haveCount < item.allCount) {
                             list.add(item.copy(haveCount = item.haveCount + 1))
                             localCounter += 1
+                            isIncremented = true
                         } else {
-                            list.add((item))
+                            list.add(item)
                         }
                     }
                 }
@@ -333,27 +335,34 @@ class MoveSessionViewModel : ViewModel() {
         }
         return cellTo
     }
-    suspend  fun createGoodsInDestinationCell(
+    suspend fun createGoodsInDestinationCell(
         item: MoveSessionItem,
         cellTo: Cell,
         viewModel: MainViewModel,
-        moveRepo: MoveeRepository) {
-        var goods = GoodsFactory.create(
+        moveRepo: MoveeRepository
+    ) {
+        val sourceGoods = moveRepo.getGoodsById(item.goodsId)
+        val goods = GoodsFactory.create(
             amount = item.haveCount,
             cellId = cellTo.id,
             catalogId = item.catalogId,
-            isAvailable = true
-        )
-        var changes = ChangeFactory.create(
+            isAvailable = true,
+        ).copy(other = sourceGoods?.other)
+
+        val changes = ChangeFactory.create(
             entityId = goods.id,
             supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
             operationType = OperationType.InsertGoods,
             payload = Gson().toJson(goods),
             payloadBefore = Gson().toJson(item.goodsId)
         )
-        moveRepo.insertGoodsAsync(goods,changes)
+        moveRepo.insertGoodsAsync(goods, changes)
     }
-
+    private fun isSameOther(other1: String?, other2: String?): Boolean {
+        val norm1 = other1?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+        val norm2 = other2?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+        return norm1 == norm2
+    }
     suspend fun updateOrRemoveGoodsInSource(
         item: MoveSessionItem,
         viewModel: MainViewModel,
@@ -385,20 +394,22 @@ class MoveSessionViewModel : ViewModel() {
         }
     }
     suspend fun updateGoodsInDestinationCell(
-        allGoods: List<Goods>,
+        destinationGoods: Goods,
         item: MoveSessionItem,
         viewModel: MainViewModel,
         moveRepo: MoveeRepository
     ) {
-        var destinationGoods = allGoods.first { goods -> goods.catalogId == item.catalogId }
-        var destinationChange: Change = ChangeFactory.create(
+        val destinationChange: Change = ChangeFactory.create(
             entityId = destinationGoods.id,
             supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
             operationType = OperationType.UpdateGoods,
             payload = Gson().toJson(destinationGoods.copy(amount = item.haveCount + destinationGoods.amount)),
             payloadBefore = Gson().toJson(destinationGoods)
         )
-        moveRepo.updateGoodsAsync(destinationGoods.copy(amount = item.haveCount + destinationGoods.amount), destinationChange)
+        moveRepo.updateGoodsAsync(
+            destinationGoods.copy(amount = item.haveCount + destinationGoods.amount),
+            destinationChange
+        )
     }
     private suspend fun movingOfItem(
         item: MoveSessionItem,
@@ -413,19 +424,24 @@ class MoveSessionViewModel : ViewModel() {
             }
             moveCellsToCell(item, viewModel, moveRepo, cellTo)
         } else {
-            var catalog = moveRepo.getCatalogById(item.catalogId)
-            var listOfGoodsInDestinationCell: List<Goods> = allGoods
-                .filter { goodsItem -> goodsItem.cellId == cellTo.id && goodsItem.catalogId == catalog!!.id && goodsItem.isAvailable }
-            // update db
-            if(item.haveCount != 0){
+            val sourceGoods = moveRepo.getGoodsById(item.goodsId)
+            val catalog = moveRepo.getCatalogById(item.catalogId)
+            val listOfGoodsInDestinationCell: List<Goods> = allGoods.filter { goodsItem ->
+                goodsItem.cellId == cellTo.id &&
+                        goodsItem.catalogId == catalog!!.id &&
+                        goodsItem.isAvailable &&
+                        isSameOther(goodsItem.other, sourceGoods?.other)
+            }
+
+            if (item.haveCount != 0) {
                 insertMovement(moveRepo, item, cellTo, catalog!!.id, viewModel)
             }
             if (listOfGoodsInDestinationCell.isEmpty() && item.haveCount != 0) {
-                createGoodsInDestinationCell(item, cellTo, viewModel, moveRepo)//TODO ОШИБКА ЗДЕСЬ когда не те а просто товар то создается дубликат в ячейке назначения
+                createGoodsInDestinationCell(item, cellTo, viewModel, moveRepo)
                 updateOrRemoveGoodsInSource(item, viewModel, moveRepo)
             } else if (listOfGoodsInDestinationCell.isNotEmpty() && item.haveCount != 0) {
                 updateGoodsInDestinationCell(
-                    allGoods = allGoods,
+                    destinationGoods = listOfGoodsInDestinationCell.first(),
                     item = item,
                     viewModel = viewModel,
                     moveRepo = moveRepo

@@ -242,6 +242,7 @@ class MoveSessionFragment: Fragment() {
                                     OperationType.UpdateCell
                                 )
                                 dao.updateCellAsync(updatedTe, changeCell)
+                                pushChanges(requireActivity())
                             } else {
                                 Toast.makeText(requireContext(), "Cell not found or failed to create", Toast.LENGTH_SHORT).show()
                             }

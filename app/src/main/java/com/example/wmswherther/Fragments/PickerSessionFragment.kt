@@ -52,6 +52,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class PickerSessionFragment: Fragment() {
+
+
+    // Защита от дублей сканера
+    private var isProcessingScan = false
+    private var isConfirmingCount = false
+    private var lastProcessedBarcode = ""
+    private var lastScanTimestamp = 0L
     private val SCAN_ACTION = "android.intent.action.SCANRESULT"
     private val BARCODE_EXTRA = "value"
     private var finishDialog: AlertDialog? = null
@@ -59,11 +66,16 @@ class PickerSessionFragment: Fragment() {
     private val barcodeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == SCAN_ACTION) {
-                // Извлекаем строку штрихкода
-                val barcode = intent.getStringExtra(BARCODE_EXTRA)
+                val barcode = intent.getStringExtra(BARCODE_EXTRA)?.trim()
+                val now = System.currentTimeMillis()
 
                 if (!barcode.isNullOrEmpty()) {
-                    // УРА! Данные у нас в коде напрямую
+                    // Игнорируем дубликат от ТСД, если он пришел меньше чем через 400 мс
+                    if (barcode == lastProcessedBarcode && (now - lastScanTimestamp) < 400L) {
+                        return
+                    }
+                    lastProcessedBarcode = barcode
+                    lastScanTimestamp = now
                     viewModel.setBarcode(barcode)
                 }
             }
@@ -179,15 +191,24 @@ class PickerSessionFragment: Fragment() {
         }
         localViewModel.loadCollection(assemblyRepo,sessionId)
         viewModel.Barcode.observe(viewLifecycleOwner) { barcode ->
-            if (!barcode.isNullOrEmpty() && viewModel.uiState.value is UiState.AssemblySessionMenu) {
+            if (!barcode.isNullOrEmpty() &&
+                viewModel.uiState.value is UiState.AssemblySessionMenu &&
+                !isProcessingScan
+            ) {
+                val curOperation = localViewModel.menuStatus.value
+                if (curOperation != AssemblySessionMenuType.ScanningMode.ordinal) {
+                    viewModel.setBarcode("")
+                    return@observe
+                }
+
                 val currentActiveElement = localViewModel.activeElement.value ?: return@observe
                 val activeElementList = currentActiveElement.pickerList
+                isProcessingScan = true
 
                 lifecycleScope.launch {
-                    var isCountMode = false
-                    withContext(Dispatchers.IO) {
-                        val curOperation = localViewModel.menuStatus.value
-                        if (curOperation == AssemblySessionMenuType.ScanningMode.ordinal) {
+                    try {
+                        var isCountMode = false
+                        withContext(Dispatchers.IO) {
                             for (counter in 0 until activeElementList.count()) {
                                 val currElement = activeElementList[counter]
                                 if (currElement.isSelected && currElement.data.any { item -> item == barcode }) {
@@ -213,26 +234,27 @@ class PickerSessionFragment: Fragment() {
                                 }
                             }
                         }
-                    }
-                    withContext(Dispatchers.Main) {
-                        if (isCountMode) {
-                            localViewModel._menuStatus.value = AssemblySessionMenuType.CountMode.ordinal
-                        } else {
-                            viewModel.switchScanningMode()
-                            viewModel.switchScanningMode()
+                        withContext(Dispatchers.Main) {
+                            if (isCountMode) {
+                                localViewModel._menuStatus.value = AssemblySessionMenuType.CountMode.ordinal
+                            } else {
+                                viewModel.switchScanningMode()
+                                viewModel.switchScanningMode()
+                            }
+                            localViewModel._activeElement.value?.let { t ->
+                                t.pickerList = activeElementList
+                                localViewModel._activeElement.value = t
+                            }
+                            viewModel.setBarcode("")
                         }
-                        localViewModel._activeElement.value?.let { t ->
-                            t.pickerList = activeElementList
-                            localViewModel._activeElement.value = t
-                        }
-                        // Сбрасываем штрихкод, чтобы он не сработал повторно при пересоздании View
-                        viewModel.setBarcode("")
+                    } finally {
+                        isProcessingScan = false
                     }
                 }
             }
         }
         viewModel.ConfirmAssemblyStep.observe(viewLifecycleOwner) { shouldConfirm ->
-            if (shouldConfirm) {
+            if (shouldConfirm && !isProcessingScan) {
                 val currentStatus = localViewModel.menuStatus.value
                 if (currentStatus == AssemblySessionMenuType.ScanningMode.ordinal) {
                     val activeStep = localViewModel.activeElement.value?.pickerList?.firstOrNull { it.isSelected }
@@ -240,7 +262,6 @@ class PickerSessionFragment: Fragment() {
 
                     if (!validBarcode.isNullOrEmpty()) {
                         viewModel.setBarcode(validBarcode)
-                        viewModel.setBarcode("") // сбрасываем, как это делается после сканирования в MainActivity
                     } else {
                         Toast.makeText(requireContext(), "Нет штрихкода для подтверждения", Toast.LENGTH_SHORT).show()
                     }
@@ -281,11 +302,20 @@ class PickerSessionFragment: Fragment() {
         assemblyRepo: AssemblyRepository,
         sessionId: String
     ) {
-        if (text != "") {
-            if (localViewModel.activeElement.value!!.amount == text.toInt()) {
-                lifecycleScope.launch {
+        // 1. Защита: подтверждать количество можно ТОЛЬКО в режиме CountMode и не чаще 1 раза за шаг
+        if (isConfirmingCount || localViewModel.menuStatus.value != AssemblySessionMenuType.CountMode.ordinal) {
+            return
+        }
+        val currentElement = localViewModel.activeElement.value ?: return
+        val enteredAmount = text.trim().toIntOrNull() ?: return
+
+        isConfirmingCount = true
+
+        if (currentElement.amount == enteredAmount) {
+            lifecycleScope.launch {
+                try {
                     withContext(Dispatchers.IO) {
-                        val curItem = assemblyRepo.getPickerItemById(localViewModel.activeElement.value!!.assemblyItemId)
+                        val curItem = assemblyRepo.getPickerItemById(currentElement.assemblyItemId)
                         val updatedItem = curItem.copy(
                             finishedAt = System.currentTimeMillis(),
                             status = StatusType.Finished.ordinal
@@ -294,84 +324,89 @@ class PickerSessionFragment: Fragment() {
                     }
                     pushChanges(requireActivity())
 
-
-                    // Иначе надо сменить элемент
                     withContext(Dispatchers.Main) {
-                        val finishedElement = localViewModel.activeElement.value
-                        if (finishedElement != null) {
-                            localViewModel.appendResultItem(
-                                finishedElement.copy(amount = text.toInt())
-                            )
-                        }
+                        localViewModel.appendResultItem(
+                            currentElement.copy(amount = enteredAmount)
+                        )
 
                         val remainingItems = localViewModel._items.value.orEmpty().drop(1)
                         localViewModel._items.value = remainingItems
 
                         if (remainingItems.isNotEmpty()) {
+                            localViewModel._menuStatus.value = AssemblySessionMenuType.ScanningMode.ordinal
                             localViewModel._activeElement.value = remainingItems.first()
-                            localViewModel._menuStatus.value =
-                                AssemblySessionMenuType.ScanningMode.ordinal
                         } else {
-                            localViewModel._menuStatus.value =
-                                AssemblySessionMenuType.OutMode.ordinal
+                            localViewModel._menuStatus.value = AssemblySessionMenuType.OutMode.ordinal
+                        }
+                    }
+                } finally {
+                    isConfirmingCount = false
+                }
+            }
+        } else {
+            val notificationView = LayoutInflater.from(requireActivity())
+                .inflate(R.layout.dialog, null)
+
+            val tv = notificationView.findViewById<TextView>(R.id.etDialog)
+            val btnYess = notificationView.findViewById<Button>(R.id.btnYes)
+            val btnCancell = notificationView.findViewById<Button>(R.id.btnNo)
+
+            val notificationDialog = AlertDialog.Builder(requireActivity())
+                .setView(notificationView)
+                .create()
+
+            tv.text = "Количество товара не соответствует заявленому. Продолжить?"
+            btnYess.setOnClickListener {
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        val curItem = assemblyRepo.getPickerItemById(currentElement.assemblyItemId)
+                        val updatedItem = curItem.copy(
+                            finishedAt = System.currentTimeMillis(),
+                            status = StatusType.Finished.ordinal
+                        )
+                        localViewModel.updatePickerItemWithSync(assemblyRepo, sessionId, updatedItem, curItem)
+                    }
+                    pushChanges(requireActivity())
+
+                    withContext(Dispatchers.Main) {
+                        localViewModel.appendResultItem(
+                            currentElement.copy(amount = enteredAmount)
+                        )
+
+                        val remainingItems = localViewModel._items.value.orEmpty().drop(1)
+                        localViewModel._items.value = remainingItems
+
+                        if (remainingItems.isNotEmpty()) {
+                            localViewModel._menuStatus.value = AssemblySessionMenuType.ScanningMode.ordinal
+                            localViewModel._activeElement.value = remainingItems.first()
+                        } else {
+                            localViewModel._menuStatus.value = AssemblySessionMenuType.OutMode.ordinal
                         }
                     }
                 }
-
-
-            } else {
-                // Если количество меньше или больше заявленного то спросить уверен ли что норм все и при нажатии нет надо вернуть фокус
-                val notificationView = LayoutInflater.from(requireActivity())
-                    .inflate(R.layout.dialog, null)
-
-                val tv = notificationView.findViewById<TextView>(R.id.etDialog)
-                val btnYess = notificationView.findViewById<Button>(R.id.btnYes)
-                val btnCancell = notificationView.findViewById<Button>(R.id.btnNo)
-
-                var notificationDialog = AlertDialog.Builder(requireActivity())
-                    .setView(notificationView)
-                    .create()
-
-                tv.setText("Количество товара не соответствует заявленому. Продолжить?")
-                btnYess.setOnClickListener {
-                    val finishedElement = localViewModel.activeElement.value
-                    if (finishedElement != null) {
-                        localViewModel.appendResultItem(
-                            finishedElement.copy(amount = text.toInt())
-                        )
-                    }
-
-                    val remainingItems = localViewModel._items.value.orEmpty().drop(1)
-                    localViewModel._items.value = remainingItems
-
-                    if (remainingItems.isNotEmpty()) {
-                        localViewModel._activeElement.value = remainingItems.first()
-                        localViewModel._menuStatus.value = AssemblySessionMenuType.ScanningMode.ordinal
-                    } else {
-                        localViewModel._menuStatus.value = AssemblySessionMenuType.OutMode.ordinal
-                    }
-                    notificationDialog.dismiss()
+                notificationDialog.dismiss()
+            }
+            btnCancell.setOnClickListener {
+                notificationDialog.dismiss()
+                binding.etCount.requestFocus()
+                binding.etCount.post {
+                    binding.etCount.setTextColor(Color.WHITE)
+                    binding.etCount.selectAll()
                 }
-                btnCancell.setOnClickListener {
-                    binding.etCount.requestFocus()
-                    binding.etCount.post {
-                        binding.etCount.setTextColor(Color.WHITE)
-                        binding.etCount.selectAll()
-                    }
-                }
-
-                notificationDialog.show()
-
-
+            }
+            notificationDialog.setOnDismissListener {
+                isConfirmingCount = false
             }
 
-            binding.etCount.setTextColor(
-                ContextCompat.getColor(
-                    requireActivity(),
-                    R.color.regularGrey
-                )
-            )
+            notificationDialog.show()
         }
+
+        binding.etCount.setTextColor(
+            ContextCompat.getColor(
+                requireActivity(),
+                R.color.regularGrey
+            )
+        )
     }
 
     /* private suspend fun prepareItem(
