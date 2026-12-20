@@ -94,11 +94,11 @@ class MainFragment : Fragment(R.layout.fragment_main) {
                         R.anim.slide_in_left,   // popEnter
                         R.anim.slide_out_right  // popExit
                     )
-                    replace<MoveFragment>(R.id.fragmentContainer)
+                    replace<MoveSessionFragment>(R.id.fragmentContainer)
                     addToBackStack(null)
                 }
 
-                viewModel.setActiveUi(UiState.MoveMenu(prevState = viewModel.uiState.value))
+                viewModel.setActiveUi(UiState.MoveSessionMenu(prevState = viewModel.uiState.value))
             }
             btnInventory.setOnClickListener {
                 parentFragmentManager.commit {

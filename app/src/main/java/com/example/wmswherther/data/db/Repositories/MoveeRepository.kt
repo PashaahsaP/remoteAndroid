@@ -8,9 +8,12 @@ import com.example.wmswherther.data.db.Entityes.CellType
 import com.example.wmswherther.data.db.Entityes.Change
 import com.example.wmswherther.data.db.Entityes.Goods
 import com.example.wmswherther.data.db.Entityes.Movement
+import com.example.wmswherther.data.db.Entityes.Supplier
 
 class MoveeRepository(private val dao: Dao) {
-
+    suspend fun getAllSuppliers(): List<Supplier>{
+        return  dao.getAllSuppliers()
+    }
     suspend fun getCellTypes() : List<CellType>{
         return dao.getCellTypes()
     }

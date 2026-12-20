@@ -231,8 +231,9 @@ class MoveSessionViewModel : ViewModel() {
     ): Int {
         var totalCount = 0
         moveRepo.getGoodsByCellId(cell.id).forEach { goods: Goods ->
-            var catalog = moveRepo.getCatalogById(goods.catalogId)
-            if (catalog!!.supplierId == (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId && goods.isAvailable) {
+            val catalog = moveRepo.getCatalogById(goods.catalogId)
+            // Убрали проверку catalog.supplierId == ...
+            if (catalog != null && goods.isAvailable) {
                 totalCount += goods.amount
 
                 list.add(
@@ -244,7 +245,6 @@ class MoveSessionViewModel : ViewModel() {
                         catalogId = catalog.id,
                         goodsId = goods.id,
                         isCell = false
-
                     )
                 )
             }
@@ -299,7 +299,7 @@ class MoveSessionViewModel : ViewModel() {
             var cell = moveRepo.getCellById(item.catalogId)
             var changes = ChangeFactory.create(
                 entityId = item.catalogId,
-                supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
+                supplierId = resolveDefaultSupplierId(moveRepo),
                 operationType = OperationType.UpdateCell,
                 payload = Gson().toJson(cell.copy(parentCellId = cellTo.id)),
                 payloadBefore = Gson().toJson(cell),
@@ -308,7 +308,18 @@ class MoveSessionViewModel : ViewModel() {
             moveRepo.updateCellAsync(cell.copy(parentCellId = cellTo.id), changes)
         }
     }
-
+    private suspend fun resolveSupplierId(moveRepo: MoveeRepository, catalogId: String): Int {
+        return moveRepo.getCatalogById(catalogId)?.supplierId ?: 0
+    }
+    private suspend fun resolveDefaultSupplierId(moveRepo: MoveeRepository): Int {
+        // 1. Пробуем взять поставщика из любого товара в текущем списке
+        val itemCatalogId = myData.value?.firstOrNull { !it.isCell }?.catalogId
+        if (itemCatalogId != null) {
+            moveRepo.getCatalogById(itemCatalogId)?.supplierId?.let { return it }
+        }
+        // 2. Иначе берем первого существующего поставщика из локальной БД
+        return moveRepo.getAllSuppliers().firstOrNull()?.id ?: 1
+    }
     private suspend fun getCellDestination(
         moveRepo: MoveeRepository,
         barcode: String,
@@ -324,7 +335,7 @@ class MoveSessionViewModel : ViewModel() {
             )
             var changes = ChangeFactory.create(
                 entityId = newCell.id,
-                supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
+                supplierId = resolveDefaultSupplierId(moveRepo),
                 operationType = OperationType.InsertCell,
                 payload = Gson().toJson(newCell),
                 payloadBefore = Gson().toJson(newCell)
@@ -341,6 +352,7 @@ class MoveSessionViewModel : ViewModel() {
         viewModel: MainViewModel,
         moveRepo: MoveeRepository
     ) {
+        val supplierId = resolveSupplierId(moveRepo, item.catalogId)
         val sourceGoods = moveRepo.getGoodsById(item.goodsId)
         val goods = GoodsFactory.create(
             amount = item.haveCount,
@@ -351,7 +363,7 @@ class MoveSessionViewModel : ViewModel() {
 
         val changes = ChangeFactory.create(
             entityId = goods.id,
-            supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
+            supplierId = supplierId,
             operationType = OperationType.InsertGoods,
             payload = Gson().toJson(goods),
             payloadBefore = Gson().toJson(item.goodsId)
@@ -368,6 +380,7 @@ class MoveSessionViewModel : ViewModel() {
         viewModel: MainViewModel,
         moveRepo: MoveeRepository
     ) {
+        val supplierId = resolveSupplierId(moveRepo, item.catalogId)
         if (item.haveCount == item.allCount) {
             var inner = moveRepo.getGoodsById(item.goodsId)
             var time = System.currentTimeMillis()
@@ -384,7 +397,7 @@ class MoveSessionViewModel : ViewModel() {
 
             var updateChange =ChangeFactory.create(
                 entityId = item.goodsId,
-                supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
+                supplierId = supplierId,
                 operationType = OperationType.UpdateGoods,
                 payload = Gson().toJson(updatedGoods!!.copy(amount = item.allCount - item.haveCount)),
                 payloadBefore = Gson().toJson(updatedGoods),
@@ -399,9 +412,11 @@ class MoveSessionViewModel : ViewModel() {
         viewModel: MainViewModel,
         moveRepo: MoveeRepository
     ) {
+        val supplierId = resolveSupplierId(moveRepo, item.catalogId)
+
         val destinationChange: Change = ChangeFactory.create(
             entityId = destinationGoods.id,
-            supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
+            supplierId = supplierId,
             operationType = OperationType.UpdateGoods,
             payload = Gson().toJson(destinationGoods.copy(amount = item.haveCount + destinationGoods.amount)),
             payloadBefore = Gson().toJson(destinationGoods)
@@ -459,6 +474,7 @@ class MoveSessionViewModel : ViewModel() {
         catalogId: String,
         viewModel: MainViewModel
     ) {
+        val supplierId = if (catalogId.isNotEmpty()) resolveSupplierId(moveRepo, catalogId) else resolveDefaultSupplierId(moveRepo)
         var movement = MovementFactory.create(
             cellFromId =
                 if(item.goodsId!= "") moveRepo.getGoodsById(item.goodsId)!!.cellId
@@ -472,7 +488,7 @@ class MoveSessionViewModel : ViewModel() {
         )
         var change = ChangeFactory.create(
             entityId = movement.id,
-            supplierId = (viewModel.uiState.value as UiState.MoveSessionMenu).supplierId,
+            supplierId = supplierId,
             operationType = OperationType.InsertMovement,
             payload = Gson().toJson(movement),
             payloadBefore = Gson().toJson(movement),
