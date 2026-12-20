@@ -14,8 +14,10 @@ import com.example.wmswherther.data.db.Entityes.Goods
 import com.example.wmswherther.data.db.Entityes.IncomeItem
 import com.example.wmswherther.data.db.Entityes.InventoryDiffItem
 import com.example.wmswherther.data.db.Entityes.Movement
+import com.example.wmswherther.data.db.Entityes.OutcomeItem
 import com.example.wmswherther.data.db.Entityes.SessionIncome
 import com.example.wmswherther.data.db.Entityes.SessionInventory
+import com.example.wmswherther.data.db.Entityes.SessionOutcome
 import com.example.wmswherther.data.db.Entityes.SessionPicker
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
@@ -744,6 +746,71 @@ class Request {
                 val body = response.body?.string().orEmpty()
                 var jsonObj = JSONObject(body)
                 jsonObj
+            }
+        }
+    }
+    suspend fun sendOutcomeSession(ip: String, outcomeSession: SessionOutcome, client: OkHttpClient): JSONObject {
+        val json = GsonBuilder().serializeNulls().create().toJson(outcomeSession)
+        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url("http://$ip:3000/outcomeSession/")
+            .post(requestBody)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
+                val body = response.body?.string().orEmpty()
+                if (body.isEmpty()) JSONObject() else JSONObject(body)
+            }
+        }
+    }
+
+    suspend fun sendOutcomeItem(ip: String, outcomeItem: OutcomeItem, client: OkHttpClient): JSONObject {
+        val json = GsonBuilder().serializeNulls().create().toJson(outcomeItem)
+        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url("http://$ip:3000/outcomeItem/")
+            .post(requestBody)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
+                val body = response.body?.string().orEmpty()
+                if (body.isEmpty()) JSONObject() else JSONObject(body)
+            }
+        }
+    }
+
+    suspend fun updateOutcomeSession(ip: String, outcomeSession: SessionOutcome, client: OkHttpClient): String {
+        val json = GsonBuilder().serializeNulls().create().toJson(outcomeSession)
+        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url("http://$ip:3000/outcomeSession/update")
+            .put(requestBody)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
+                response.body?.string().orEmpty()
+            }
+        }
+    }
+
+    suspend fun updateOutcomeItem(ip: String, outcomeItem: OutcomeItem, client: OkHttpClient): String {
+        val json = GsonBuilder().serializeNulls().create().toJson(outcomeItem)
+        val requestBody = json.toRequestBody("application/json".toMediaTypeOrNull())
+        val request = Request.Builder()
+            .url("http://$ip:3000/outcomeItem/update")
+            .put(requestBody)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ошибка ${response.code}")
+                response.body?.string().orEmpty()
             }
         }
     }

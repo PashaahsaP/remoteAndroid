@@ -173,7 +173,14 @@ interface Dao {
 
     // </editor-fold>
     // <editor-fold desc="OutcomeSession">
+    @Insert
+    suspend fun insertOutcomeSessionChanges(change: Change)
 
+    @Transaction
+    suspend fun insertOutcomeSessionSync(sessionOutcome: SessionOutcome, change: Change) {
+        insertOutcomeSession(sessionOutcome)
+        insertOutcomeSessionChanges(change)
+    }
     @Query("SELECT * FROM sessions_outcome")
     fun getAllOutcomeSession(): List<SessionOutcome>
 

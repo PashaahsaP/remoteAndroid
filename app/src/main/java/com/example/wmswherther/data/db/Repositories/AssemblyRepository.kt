@@ -8,12 +8,21 @@ import com.example.wmswherther.data.db.Entityes.CellType
 import com.example.wmswherther.data.db.Entityes.Change
 import com.example.wmswherther.data.db.Entityes.Goods
 import com.example.wmswherther.data.db.Entityes.Movement
+import com.example.wmswherther.data.db.Entityes.OutcomeItem
 import com.example.wmswherther.data.db.Entityes.PickerItem
+import com.example.wmswherther.data.db.Entityes.SessionOutcome
 import com.example.wmswherther.data.db.Entityes.SessionPicker
 
 class AssemblyRepository (private val dao : Dao){
+
     suspend fun getAllCells() : List<Cell>{
         return dao.getAllCells()
+    }
+    suspend fun insertOutcomeItemSync(outcomeItem: OutcomeItem, change: Change){
+        dao.insertOutcomeItemSync(outcomeItem, change)
+    }
+    suspend fun insertOutcomeSessionSync(outcomeSession: SessionOutcome, change: Change){
+        dao.insertOutcomeSessionSync(outcomeSession, change)
     }
     suspend fun getPickerItemBySessionId(sessionId: String) : List<PickerItem>{
         return dao.getPickerItemsBySessionId(sessionId)

@@ -11,7 +11,9 @@ import com.example.wmswherther.Classes.AssemblyItem
 import com.example.wmswherther.data.db.Entityes.Cell
 import com.example.wmswherther.data.db.Entityes.Change
 import com.example.wmswherther.data.db.Entityes.Movement
+import com.example.wmswherther.data.db.Entityes.OutcomeItem
 import com.example.wmswherther.data.db.Entityes.PickerItem
+import com.example.wmswherther.data.db.Entityes.SessionOutcome
 import com.example.wmswherther.data.db.Entityes.SessionPicker
 import com.example.wmswherther.data.db.Repositories.AssemblyRepository
 import com.example.wmswherther.data.factory.CellFactory
@@ -71,15 +73,16 @@ class AssemblySessionViewModel : ViewModel() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 if (isOutCellType(assemblyRepo, outGate)) {
-                    var session = assemblyRepo.getPickerSessionById(sesssionId)
-                    var outCell = getOutCell(assemblyRepo, outGate, session)
-                    var items = assemblyRepo.getPickerItems().filter { it.sessionId == session.id }
+                    val session = assemblyRepo.getPickerSessionById(sesssionId)
+                    val outCell = getOutCell(assemblyRepo, outGate, session)
+                    val items = assemblyRepo.getPickerItems().filter { it.sessionId == session.id }
+
                     moveItemsToOutGate(items, assemblyRepo, outCell, session)
+                    createOutcomeSessionAndItems(assemblyRepo, outCell, session)
                     changeSessionStatus(session, StatusType.Finished, assemblyRepo, outCell)
                 }
-                }
-            withContext(Dispatchers.Main){
-                viewModel.exitFromSession()//need for vm event
+            }
+            withContext(Dispatchers.Main) {
                 viewModel.exitFromSession()
             }
         }
@@ -110,7 +113,63 @@ class AssemblySessionViewModel : ViewModel() {
             }
         }
     }
+    private suspend fun createOutcomeSessionAndItems(
+        assemblyRepo: AssemblyRepository,
+        outCell: Cell,
+        pickerSession: SessionPicker
+    ) {
+        val now = System.currentTimeMillis()
+        val collectedItems = _resultCollection.value.orEmpty().filter { it.amount > 0 }
+        if (collectedItems.isEmpty()) return
 
+        val outcomeSession = SessionOutcome(
+            id = UUID.randomUUID().toString(),
+            supplierId = pickerSession.supplierId,
+            toCellId = null,
+            outCellId = outCell.id,
+            status = StatusType.Created.ordinal,
+            createdAt = now,
+            startedAt = null,
+            finishedAt = null,
+            pickerSessionId = pickerSession.id,
+            updatedAt = now,
+            deletedAt = null,
+            isDeleted = false,
+            other = null
+        )
+
+        val sessionChange = ChangeFactory.create(
+            entityId = outcomeSession.id,
+            supplierId = pickerSession.supplierId,
+            operationType = OperationType.InsertOutcomeSession,
+            payload = Gson().toJson(outcomeSession),
+            payloadBefore = Gson().toJson(outcomeSession)
+        )
+        assemblyRepo.insertOutcomeSessionSync(outcomeSession, sessionChange)
+
+        for (item in collectedItems) {
+            val outcomeItem = OutcomeItem(
+                id = UUID.randomUUID().toString(),
+                sessionId = outcomeSession.id,
+                goodsId = item.goodsId,
+                cellId = outCell.id,
+                status = StatusType.Created.ordinal,
+                createdAt = now,
+                updatedAt = now,
+                deletedAt = null,
+                isDeleted = false,
+                other = null
+            )
+            val itemChange = ChangeFactory.create(
+                entityId = outcomeItem.id,
+                supplierId = pickerSession.supplierId,
+                operationType = OperationType.InsertOutcomeItem,
+                payload = Gson().toJson(outcomeItem),
+                payloadBefore = Gson().toJson(outcomeItem)
+            )
+            assemblyRepo.insertOutcomeItemSync(outcomeItem, itemChange)
+        }
+    }
     suspend fun prepareDiffCountItem(
         dbItem: PickerItem,
         resultItem: AssemblyItem,

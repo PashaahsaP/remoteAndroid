@@ -25,5 +25,9 @@ enum class OperationType {
     IncomeMovement,
     MoreMovement,
     LessMovement,
-    Movement
+    Movement,
+    InsertOutcomeSession,
+    InsertOutcomeItem,
+    UpdateOutcomeSession,
+    UpdateOutcomeItem,
 }

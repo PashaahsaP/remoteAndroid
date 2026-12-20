@@ -10,8 +10,10 @@ import com.example.wmswherther.data.db.Entityes.Goods
 import com.example.wmswherther.data.db.Entityes.IncomeItem
 import com.example.wmswherther.data.db.Entityes.InventoryDiffItem
 import com.example.wmswherther.data.db.Entityes.Movement
+import com.example.wmswherther.data.db.Entityes.OutcomeItem
 import com.example.wmswherther.data.db.Entityes.SessionIncome
 import com.example.wmswherther.data.db.Entityes.SessionInventory
+import com.example.wmswherther.data.db.Entityes.SessionOutcome
 import com.example.wmswherther.data.db.Entityes.SessionPicker
 import com.example.wmswherther.data.db.PullItem
 import com.example.wmswherther.data.db.Request
@@ -128,7 +130,7 @@ class SyncRepository (
 
                 request.updateCell(ip, cell, client)
             }
-           OperationType.UpdateGoods.ordinal -> {
+            OperationType.UpdateGoods.ordinal -> {
                request.updateGoods(ip, operation.payload, client)
            }
             OperationType.UpdateIncomeSession.ordinal ->{
@@ -172,6 +174,22 @@ class SyncRepository (
                )
 
                request.deleteGoods(ip, goods, client)
+           }
+            OperationType.InsertOutcomeSession.ordinal -> {
+               val entity = Gson().fromJson(operation.payload, SessionOutcome::class.java)
+               request.sendOutcomeSession(ip, entity, client)
+           }
+            OperationType.InsertOutcomeItem.ordinal -> {
+               val entity = Gson().fromJson(operation.payload, OutcomeItem::class.java)
+               request.sendOutcomeItem(ip, entity, client)
+           }
+            OperationType.UpdateOutcomeSession.ordinal -> {
+               val entity = Gson().fromJson(operation.payload, SessionOutcome::class.java)
+               request.updateOutcomeSession(ip, entity, client)
+           }
+            OperationType.UpdateOutcomeItem.ordinal -> {
+               val entity = Gson().fromJson(operation.payload, OutcomeItem::class.java)
+               request.updateOutcomeItem(ip, entity, client)
            }
 
 
