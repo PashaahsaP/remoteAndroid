@@ -103,6 +103,10 @@ class SyncWorker(
 
             Result.failure()
         }
+        catch (e: Exception) {
+            Log.e("WMS_SYNC", "Ошибка в SyncWorker: ${e.message}", e)
+            Result.failure()
+        }
     }
     override suspend fun getForegroundInfo(): ForegroundInfo {
         return ForegroundInfo(
@@ -280,24 +284,34 @@ class SyncWorker(
             pairs.forEach {
                 if (it.first.ordinal == Entities.User.ordinal && it.second.length() != 0) {
                     it.second.toEntity { obj ->
-                        var user = User(
-                            id = obj.getLong("id"),
-                            firstName = obj.getString("firstName"),
-                            lastName = obj.getString("firstName"),
-                            credentialId = obj.getLong("credentialId"),
-                            createdAt = obj.getLong("createdAt"),
-                            updatedAt = obj.getLong("updatedAt"),
-                            deletedAt = obj.optLong("deletedAt"),
-                            isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optNullableString("other")
-                        )
-                        var item = dao.getUserById(user.id)
-                        if (item != null)
-                            dao.updateUser(user)
-                        else
-                            dao.insertUser(user)
+                        try {
+                            val user = User(
+                                id = obj.optString("id").toLongOrNull() ?: 0L,
+                                firstName = obj.optNullableString("firstName").orEmpty(),
+                                lastName = obj.optNullableString("lastName").orEmpty(),
+                                credentialId = obj.optNullableLong("credentialId") ?: 0L,
+                                createdAt = obj.optNullableLong("createdAt") ?: 0L,
+                                updatedAt = obj.optNullableLong("updatedAt") ?: 0L,
+                                deletedAt = obj.optNullableLong("deletedAt"),
+                                isDeleted = obj.optBoolean("isDeleted", false),
+                                other = obj.optNullableString("other")
+                            )
+                            val item = dao.getUserById(user.id)
+                            if (item != null) {
+                                dao.updateUser(user)
+                                Log.d("WMS_PULL", "User update id=${user.id}")
+                            } else {
+                                dao.insertUser(user)
+                                Log.d("WMS_PULL", "User insert id=${user.id}")
+                            }
+                        } catch (e: Exception) {
+                            Log.e("WMS_PULL", "Ошибка на User: obj=$obj, err=${e.message}", e)
+                            throw e
+                        }
                     }
                 }
+
+
             }
             pairs.forEach {
                 if (it.first.ordinal == Entities.Goods.ordinal && it.second.length() != 0) {
@@ -564,28 +578,42 @@ class SyncWorker(
                     }
                 }
             }
-            pairs.forEach {
-                if (it.first.ordinal == Entities.SessionPicker.ordinal && it.second.length() != 0) {
-                    it.second.toEntity { obj ->
-                        var session = SessionPicker(
-                            id = obj.getString("id"),
-                            supplierId = obj.optInt("supplierId"),
-                            outCellId = obj.optString("outCellId"),
-                            status = obj.getInt("status"),
-                            createdAt = obj.getLong("createdAt"),
-                            startedAt = obj.optLong("startedAt"),
-                            finishedAt = obj.optLong("finishedAt"),
-                            updatedAt = obj.getLong("updatedAt"),
-                            deletedAt = obj.optLong("deletedAt"),
-                            isDeleted = obj.getBoolean("isDeleted"),
-                            other = obj.optNullableString("other"),
-                        )
-                        var item = dao.getPickerSessionById(session.id)
-                        if (item != null)
-                            dao.updatePickerSession(session)
-                        else
-                            dao.insertPickerSession(session)
+            pairs.forEach { (entity, array) ->
+                Log.d("WMS_PULL", "Таблица=$entity, получено=${array.length()}")
+                try {
+                    when (entity) {
+                        Entities.SessionPicker -> {
+                            for (i in 0 until array.length()) {
+                                val obj = array.getJSONObject(i)
+                                val session = SessionPicker(
+                                    id = obj.getString("id"),
+                                    supplierId = if (obj.isNull("supplierId")) null else obj.getInt("supplierId"),
+                                    outCellId = obj.optNullableString("outCellId"),
+                                    status = obj.getInt("status"),
+                                    createdAt = obj.optString("createdAt").toLongOrNull() ?: 0L,
+                                    startedAt = obj.optNullableLong("startedAt"),
+                                    finishedAt = obj.optNullableLong("finishedAt"),
+                                    updatedAt = obj.optString("updatedAt").toLongOrNull() ?: 0L,
+                                    deletedAt = obj.optNullableLong("deletedAt"),
+                                    isDeleted = obj.optBoolean("isDeleted", false),
+                                    other = obj.optNullableString("other")
+                                )
+                                val existing = dao.getPickerSessionById(session.id)
+                                if (existing != null) {
+                                    val updatedRows = dao.updatePickerSession(session)
+                                    Log.d("WMS_PULL", "SessionPicker update id=${session.id}, rows=$updatedRows")
+                                } else {
+                                    dao.insertPickerSession(session)
+                                    Log.d("WMS_PULL", "SessionPicker insert id=${session.id}")
+                                }
+                            }
+                        }
+                        // остальные таблицы
+                        else -> Unit
                     }
+                } catch (e: Exception) {
+                    Log.e("WMS_PULL", "Сбой на таблице=$entity: ${e.message}", e)
+                    throw e
                 }
             }
             pairs.forEach {
@@ -706,4 +734,10 @@ fun JSONObject.optNullableString(key: String): String? {
     if (!has(key) || isNull(key)) return null
     val value = get(key)
     return value.toString().takeIf { it.isNotBlank() && it != "null" }
+}
+fun JSONObject.optNullableLong(key: String): Long? {
+    if (!has(key) || isNull(key)) return null
+    val value = optString(key, "").trim()
+    if (value.isEmpty() || value.equals("null", ignoreCase = true)) return null
+    return value.toLongOrNull()
 }

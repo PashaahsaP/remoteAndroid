@@ -14,7 +14,12 @@ import com.example.wmswherther.data.db.Entityes.SessionOutcome
 import com.example.wmswherther.data.db.Entityes.SessionPicker
 
 class AssemblyRepository (private val dao : Dao){
-
+    suspend fun getGoodsByCellId(cellId: String) : List<Goods>{
+        return dao.getGoodsByCellId(cellId)
+    }
+    suspend fun updateCellAsync(cell: Cell, change: Change){
+        dao.updateCellAsync(cell, change = change)
+    }
     suspend fun getAllCells() : List<Cell>{
         return dao.getAllCells()
     }

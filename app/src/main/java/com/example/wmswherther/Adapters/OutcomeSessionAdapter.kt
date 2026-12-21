@@ -180,10 +180,6 @@ class OutcomeSessionAdapter(
                                 item.isSelected = false
                                 if(counter == position){
                                     item.haveCount = count
-
-                                    if((viewModel.uiState.value as UiState.IncomeSessionMenu).isTEModeActive){
-                                        item.teCount = count
-                                    }
                                 }
                                 listIncome+= item
                                 counter = counter + 1
@@ -227,9 +223,14 @@ class OutcomeSessionAdapter(
                     val total = childGoods.sumOf { it.allCount }
 
                     // Достаем предыдущий экран из стека
-                    val previousStackList = localViewModel.stack.removeLast().toList()
-                    localViewModel.cellStack.removeLast()
-                    localViewModel.setCellName(localViewModel.cellStack.last())
+                    val previousStackList = localViewModel.stack.removeLastOrNull()?.toList()
+                        ?: return@setOnClickListener
+                    localViewModel.cellStack.removeLastOrNull()
+                    val restoredCellName = localViewModel.cellStack.lastOrNull() ?: item.parentCellName
+                    if (localViewModel.cellStack.isEmpty()) {
+                        localViewModel.cellStack.addLast(restoredCellName)
+                    }
+                    localViewModel.setCellName(restoredCellName)
 
                     // 2. Обновляем элементы предыдущего списка
                     for (elem in previousStackList) {
@@ -377,7 +378,7 @@ class OutcomeSessionAdapter(
                         dialogInterface.dismiss()
                     }
                     dialog.setOnCancelListener {
-                        viewModel.setActiveUi((viewModel.uiState.value as UiState.IncomeSessionMenu).copy(isTEModeActive = true))
+                        viewModel.setActiveUi((viewModel.uiState.value as UiState.OutcomeSessionMenu))
                     }
 
                     dialog.setView(containerLocal)

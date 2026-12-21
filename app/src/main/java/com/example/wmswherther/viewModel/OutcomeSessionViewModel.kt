@@ -36,6 +36,9 @@ class OutcomeSessionViewModel : ViewModel() {
     fun getSelectedItem(): Int = _selectedItem.value ?: 0
     fun setCellName(name: String) {
         _currentCellName.value = name
+        if (cellStack.isEmpty() && name.isNotEmpty()) {
+            cellStack.addLast(name)
+        }
     }
 
     fun updateItems(newItems: List<IncomeItem>) {
