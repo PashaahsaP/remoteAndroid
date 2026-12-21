@@ -116,6 +116,22 @@ class MainActivity : AppCompatActivity() {
                 viewModel.setActiveUi(state.prevState!!)
                 super.onBackPressed()
             }
+            is OutcomeMenu -> {
+                viewModel.setActiveUi(state.prevState!!)
+                super.onBackPressed()
+            }
+            is OutcomeSessionMenu -> {
+                val dialog = AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Выход")
+                    .setMessage("Точно закрыть текущий экран?")
+                    .setPositiveButton("Да") { _, _ ->
+                        viewModel.setActiveUi(state.prevState!!)
+                        super.onBackPressed()
+                    }
+                    .setNegativeButton("Нет", null)
+                    .create()
+                dialog.show()
+            }
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -234,6 +250,24 @@ class MainActivity : AppCompatActivity() {
                     var widthOfScanning = getWidth(binding)
                     viewModel.setWidthScanningField(widthOfScanning)
                 }
+                is OutcomeMenu -> {
+                    binding.btnBack.visibility = if (State.isBackBtnActive) View.VISIBLE else View.GONE
+                    binding.btnSearch.visibility = if (State.isSearchLoopActive) View.VISIBLE else View.GONE
+                    binding.etIncomeBarcode.visibility = if (State.isBarcodeFieldActive) View.VISIBLE else View.GONE
+                }
+                is OutcomeSessionMenu -> {
+
+                    binding.btnBack.visibility = if (State.isBackBtnActive) View.VISIBLE else View.GONE
+                    binding.btnSearch.visibility = if (State.isSearchLoopActive) View.VISIBLE else View.GONE
+                    binding.etIncomeBarcode.visibility = if (State.isBarcodeFieldActive) View.VISIBLE else View.GONE
+                    binding.etIncomeBarcodeScan.visibility = if (State.isBarcodeScanActive) View.VISIBLE else View.GONE
+                    var widthOfScanning = getWidth(binding)
+                    viewModel.setWidthScanningField(widthOfScanning)
+                    if (State.isBarcodeFieldActive)
+                        binding.etIncomeBarcode.requestFocus()
+                    else binding.etIncomeBarcodeScan.requestFocus()
+
+                }
             }
         }
         viewModel.IsSelectedMoveList.observe(this){ flag ->
@@ -342,6 +376,8 @@ class MainActivity : AppCompatActivity() {
                 is InventorySessionMenu -> {}
                 is AssemblyMenu -> TODO()
                 is AssemblySessionMenu -> {}
+                is OutcomeMenu -> TODO()
+                is OutcomeSessionMenu -> TODO()
             }
         }
         viewModel.IsScanningActive.observe(this){ flag ->
@@ -436,6 +472,22 @@ class MainActivity : AppCompatActivity() {
                     is AssemblySessionMenu -> {
                         viewModel.setActiveUi(state.prevState!!)
                         super.onBackPressed()
+                    }
+                    is OutcomeMenu ->{
+                        viewModel.setActiveUi(state.prevState!!)
+                        super.onBackPressed()
+                    }
+                    is OutcomeSessionMenu->{
+                        val dialog = AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Выход")
+                            .setMessage("Точно закрыть текущий экран?")
+                            .setPositiveButton("Да") { _, _ ->
+                                viewModel.setActiveUi(state.prevState!!)
+                                super.onBackPressed()
+                            }
+                            .setNegativeButton("Нет", null)
+                            .create()
+                        dialog.show()
                     }
                 }
             }
@@ -835,6 +887,55 @@ class MainActivity : AppCompatActivity() {
                         finishBtn.setOnClickListener { view ->
                             viewModel.switchAssemblySessionActivity()
                             viewModel.switchAssemblySessionActivity()
+                            popupWindow.dismiss()
+                        }
+                        val location = IntArray(2)
+                        btnThreeDots.getLocationOnScreen(location)
+
+// Show popup to the left of the button
+                        popupWindow.showAtLocation(
+                            btnThreeDots,
+                            Gravity.NO_GRAVITY,
+                            location[0] - popupWindow.width,  // x coordinate - to the left
+                            location[1] + btnThreeDots.height // y coordinate
+                        )
+                    }
+                    is OutcomeMenu ->{
+
+                    }
+                    is OutcomeSessionMenu -> {
+                        val inflater = layoutInflater
+                        val popupView = inflater.inflate(R.layout.pop_up_outcome_menu, null)
+                        var scanBtn = popupView.findViewById<Button>(R.id.btnScanningMode)
+                        var selectBtn = popupView.findViewById<Button>(R.id.btnSelectAll)
+                        var deselectBtn = popupView.findViewById<Button>(R.id.btnDeselectAll)
+                        var btnFinishSession = popupView.findViewById<Button>(R.id.btnFinishSession)
+                        val popupWindow = PopupWindow(
+                            popupView,
+                            WindowManager.LayoutParams.WRAP_CONTENT,
+                            WindowManager.LayoutParams.WRAP_CONTENT,
+                            true
+                        )
+
+                        btnFinishSession.setOnClickListener { view ->
+                            viewModel.switchIncomeSessionActivity()
+                            viewModel.switchIncomeSessionActivity()
+                            popupWindow.dismiss()
+                        }
+
+                        scanBtn.setOnClickListener { view ->
+                            viewModel.setActiveUi(state.copy(
+                                isBarcodeFieldActive = !state.isBarcodeFieldActive,
+                                isBarcodeScanActive = !state.isBarcodeScanActive
+                            ))
+                            popupWindow.dismiss()
+                        }
+                        selectBtn.setOnClickListener { view ->
+                            viewModel.selectIncomeList()
+                            popupWindow.dismiss()
+                        }
+                        deselectBtn.setOnClickListener { view ->
+                            viewModel.deselectIncomeList()
                             popupWindow.dismiss()
                         }
                         val location = IntArray(2)

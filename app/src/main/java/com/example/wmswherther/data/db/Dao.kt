@@ -189,7 +189,12 @@ interface Dao {
     @Query("SELECT * FROM sessions_outcome WHERE id =:id")
     suspend fun getOutcomeSessionById(id: String): SessionOutcome?
     @Update
-    suspend fun updateOutcomeSession(session: SessionOutcome)
+    suspend fun updateOutcomeSession(session: SessionOutcome)@Transaction
+    suspend fun updateOutcomeSessionSync(sessionOutcome: SessionOutcome, change: Change) {
+        updateOutcomeSession(sessionOutcome)
+        insertOutcomeSessionChanges(change)
+    }
+
     // </editor-fold>
     // <editor-fold desc="CellTypes">
     @Insert(onConflict = OnConflictStrategy.REPLACE)

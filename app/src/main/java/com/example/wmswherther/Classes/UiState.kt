@@ -97,4 +97,18 @@ sealed class UiState {
         val isBackBtnActive: Boolean = true,
         val prevState: UiState? = null,
     ) : UiState()
+    data class OutcomeMenu(
+        val isBackBtnActive: Boolean = true,
+        val isSearchLoopActive: Boolean = false,
+        val isBarcodeFieldActive: Boolean = false,
+        val prevState: UiState? = null
+    ) : UiState()
+
+    data class OutcomeSessionMenu(
+        val isBackBtnActive: Boolean = true,
+        val isSearchLoopActive: Boolean = false,
+        val isBarcodeFieldActive: Boolean = false,
+        val isBarcodeScanActive: Boolean = true,
+        val prevState: UiState? = null
+    ) : UiState()
 }
